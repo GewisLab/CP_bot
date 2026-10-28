@@ -29,12 +29,14 @@ try {
         --add-data ((Join-Path $V13Source 'references') + ';references') `
         --add-data ((Join-Path $V13Source 'writer_data/artwork.json') + ';writer_data') `
         --add-data ((Join-Path $V13Source 'examples/poetry') + ';examples/poetry') `
+        --add-data ((Join-Path $V13Source 'examples/materials') + ';examples/materials') `
+        --add-data ((Join-Path $V13Source 'writer3/material_library.html') + ';writer3') `
         --add-data ((Join-Path $V13Source 'licenses') + ';licenses') `
         --add-data ((Join-Path $V13Root 'release.json') + ';.') `
         (Join-Path $V13Source 'poetry_workbench.py') *> (Join-Path $V13Report 'build.log')
     $V13BuildExit = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
-    if ($V13BuildExit -ne 0) { throw 'v1.3 PyInstaller 构建失败，请查看验收记录/build.log' }
+    if ($V13BuildExit -ne 0) { throw 'PyInstaller 构建失败，请查看验收记录/build.log' }
     Copy-Item -LiteralPath (Join-Path $V13Source 'licenses') -Destination $V13Dist -Recurse -Force
     Copy-Item -LiteralPath (Join-Path $V13Source 'LICENSE') -Destination $V13Dist -Force
     Copy-Item -LiteralPath (Join-Path $V13Root 'release.json') -Destination $V13Dist -Force

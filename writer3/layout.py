@@ -47,7 +47,7 @@ def open_settings(app, tab='model'):
         app.settings_window.lift()
         return
     window = app.settings_window = tk.Toplevel(app.root)
-    window.title('设置 · 书画工作台 v1.3')
+    window.title('设置 · 书画工作台 v1.4')
     window.geometry('720x650')
     window.minsize(630, 500)
     window.bind('<Escape>', lambda e: app.stop())

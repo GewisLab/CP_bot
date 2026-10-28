@@ -1,4 +1,4 @@
-"""The v1.3 desktop shell. Motion buttons only call existing app actions."""
+"""The v1.4 desktop shell. Motion buttons only call existing app actions."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -58,7 +58,7 @@ def build_shell(app):
     nav=app.header_nav=ttk.Frame(top);nav.grid(row=0,column=0,sticky='w')
     actions=app.header_actions=ttk.Frame(top);actions.grid(row=0,column=1,sticky='e')
     ttk.Label(nav, text='书画工作台', style='Title.TLabel').pack(side='left')
-    ttk.Label(nav, text='v1.3', style='Muted.TLabel').pack(side='left', padx=(8, 22))
+    ttk.Label(nav, text='v1.4', style='Muted.TLabel').pack(side='left', padx=(8, 22))
     for label, value in [('创作排版', 'create'), ('机器书写', 'machine')]:
         ttk.Radiobutton(nav, text=label, variable=app.workspace, value=value, style='Nav.TRadiobutton').pack(side='left', padx=2)
     settings_menu = tk.Menu(root, tearoff=False)

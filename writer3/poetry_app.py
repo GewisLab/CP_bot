@@ -41,7 +41,7 @@ class LegacyPoetryWorkbench(TrajectoryUI,ImageImportUI,ManualLayoutUI,VersionFea
         self.control.z_reference=self.z_reference
         self.control.run_guard=self.check_z_run
         self.control.reference_invalidated=self.z_reference.invalidate
-        root.title('书画工作台 · v1.3.8 · 创作与书写')
+        root.title('书画工作台 · v1.4.0 · 创作与书写')
         # Migrate the layout only. Keep the user's physical origin, pen heights,
         # axis directions and tested feeds exactly as recorded.
         if had_saved_setup:
@@ -549,4 +549,4 @@ from .studio_ui import StudioUI
 
 
 class PoetryWorkbench(StudioUI, LegacyPoetryWorkbench):
-    """Public desktop entry point with the v1.3 presentation layer."""
+    """Public desktop entry point with the v1.4 presentation layer."""

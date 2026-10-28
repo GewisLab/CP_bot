@@ -1,4 +1,4 @@
-"""v1.3 presentation: two workspaces and one editor for works and candidates.
+"""v1.4 presentation: two workspaces and one editor for works and candidates.
 
 Hardware actions stay in Controller. A candidate is never assigned to app.work
 until the operator adopts it; the running program always keeps its own snapshot.
@@ -539,7 +539,7 @@ class StudioUI:
             button.state(['!disabled'] if not self.generating and not self.control.closing else ['disabled'])
 
     def show_help(self):
-        window = tk.Toplevel(self.root); window.title('使用说明 · v1.3'); window.geometry('640x560')
+        window = tk.Toplevel(self.root); window.title('使用说明 · v1.4'); window.geometry('640x560')
         text = tk.Text(window, wrap='word', font=('Microsoft YaHei UI', 11), padx=22, pady=20, relief='flat')
         text.pack(fill='both', expand=True)
         text.insert('1.0', '创作排版\n输入正文、选择字体和生成方案，点击生成配画。结果进入候选；查看后点击采用候选。可在主画布拖动框体移动、拖动右下角缩放，点击文字或配画展开属性。每字字格至少60×60 mm。修改配画针对当前显示的版本。\n\n机器书写\n连接时会释放全部电机，等待自然落底后抬笔；机器须能自由落底，软件没有触底传感器。连接前手动移至机器左上角；连接时自动采用该点，纸面向右偏移110 mm，无需逐点标定。设置笔高并应用。使用试写与预演核对后开始书写。高度为距机械底部的毫米数，数值越小笔越深。\n\n按需功能\n字体提按默认关闭，开启后设置并保存低、中、高三档高度。自动补墨默认关闭，开启后仅设置刮墨高度、刮墨速度和蓄墨停留秒。起点向右40 mm、终点向右80 mm、纸面向右110 mm；取墨高度固定0 mm、间隔500 mm。两项关闭时不要求对应配置。\n\n执行与保存\n应用参数只保存，不移动机器。暂停保留任务，继续恢复；停止 / Esc 清空运动队列，重新连接前手动回到机器左上角，初始化后自动采用固定布局。运行时显示启动时固定的轨迹。\n\nCtrl+1 创作排版，Ctrl+2 机器书写。模型服务和设备高级参数在右上角设置，串口日志及旧版设置导入在高级工具。独立工作记录与v1.2.8分开保存。')

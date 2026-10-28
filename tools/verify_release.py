@@ -10,15 +10,15 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-source=Path(__file__).resolve().parents[1];root=source.parent
+source=Path(__file__).resolve().parents[1];root=source
 sys.path.insert(0,str(source))
 from writer3.manual_layout_testing import capture_window
 
 manifest=json.loads((root/'release.json').read_text('utf-8'))
 target=root/'验收记录'/('独立EXE_'+manifest['app_version']);target.mkdir(parents=True,exist_ok=True)
 runtime=Path(tempfile.mkdtemp(prefix='clean_runtime_',dir=target))
-exe=runtime/'书画工作台_v1.3.exe'
-shutil.copy2(root/'发布/书画工作台_v1.3.exe',exe)
+exe=runtime/manifest['exe_name']
+shutil.copy2(root/manifest['release_dir']/manifest['exe_name'],exe)
 assert list(runtime.iterdir())==[exe]
 for name in ('localappdata','appdata','tmp'):(runtime/name).mkdir()
 env=os.environ.copy()
@@ -51,7 +51,7 @@ def own_window():
             if not kernel.QueryFullProcessImageNameW(handle,0,path,ctypes.byref(length)):return True
             if os.path.normcase(path.value)!=os.path.normcase(str(exe)):return True
             title=ctypes.create_unicode_buffer(512);user.GetWindowTextW(hwnd,title,len(title))
-            if '书画工作台' in title.value and 'v1.3' in title.value:matches.append((hwnd,title.value))
+            if manifest['app_name'] in title.value and ('v'+manifest['app_version']) in title.value:matches.append((hwnd,title.value))
         finally:kernel.CloseHandle(handle)
         return True
     user.EnumWindows(visit,0)

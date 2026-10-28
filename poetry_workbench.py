@@ -20,9 +20,9 @@ def default_records(base):
 
 
 def main():
-    parser=argparse.ArgumentParser(description='书画工作台 v1.3：简洁创作与机器书写')
+    parser=argparse.ArgumentParser(description='书画工作台 v1.4：诗词意象素材、轨迹组合与机器书写')
     parser.add_argument('--gfont',help='使用指定gfont原形字库');parser.add_argument('--version',action='store_true');parser.add_argument('--data-dir');parser.add_argument('--self-test')
-    parser.add_argument('--studio-test',help='v1.3双工作区与模拟设备验收报告；不联网、不连接真实机器')
+    parser.add_argument('--studio-test',help='v1.4双工作区与模拟设备验收报告；不联网、不连接真实机器')
     parser.add_argument('--poem');parser.add_argument('--scene');parser.add_argument('--output');parser.add_argument('--setup')
     parser.add_argument('--generate',action='store_true',help='从环境变量读取API配置；不在命令行接受密钥')
     parser.add_argument('--generation-mode',choices=('text','image','moxing2'),default='text')
@@ -49,7 +49,7 @@ def main():
     parser.add_argument('--revise-scene',help='基于已有AI构图JSON联网修改')
     parser.add_argument('--instruction',help='配画修改要求，正文保持不变')
     args=parser.parse_args()
-    if args.version:print('1.3.8');return
+    if args.version:print('1.4.0');return
     if args.trajectory_test:
         from writer3.trajectory_testing import self_test
         self_test(args.trajectory_test,ROOT);return
