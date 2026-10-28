@@ -1,0 +1,13 @@
+pyserial==3.5
+Pillow==12.3.0
+pyinstaller==6.22.2
+numpy==2.5.1
+scipy==1.18.1
+scikit-image==0.26.0
+lazy-loader==0.6
+imageio==2.38.1
+tifffile==2026.10.15
+networkx==3.7
+
+# SVG geometric import (MIT)
+svgelements==1.9.6

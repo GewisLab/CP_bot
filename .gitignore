@@ -1,0 +1,13 @@
+# Local runtime data and build outputs
+工作记录/
+验收记录/
+output/
+build/
+/发布/
+.vendor/
+.vendor_v55/
+**/__pycache__/
+*.pyc
+*.zip
+tmp/
+/书画工作台_v1.3.8_独立版_Windows_x64.exe
