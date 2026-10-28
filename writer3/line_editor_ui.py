@@ -4,7 +4,7 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
-from .line_editor import LineEditor,points
+from .line_editor import LineEditor,points,display_points
 
 
 class LineEditingUI:
@@ -155,11 +155,11 @@ class LineEditingUI:
         scene=(self.line_drag or {}).get('draft') or (model.scene if model is not None else self.result['scene'])
         selection=model.selection if model is not None else set()
         for index,path in enumerate(scene['paths']):
-            vertices=points(path);selected=index in selection
+            vertices=display_points(path);selected=index in selection
             coordinates=[coordinate for a,b in vertices for coordinate in (x+a*scale,y+b*scale)]
             canvas.create_line(*coordinates,fill='#d17820' if selected else '#263e33',width=2 if selected else 1.3)
             if selected and self.line_mode.get()=='编辑节点':
-                for a,b in vertices:
+                for a,b in points(path):
                     cx,cy=x+a*scale,y+b*scale
                     canvas.create_rectangle(cx-3,cy-3,cx+3,cy+3,outline='#176baa',fill='white')
         drag=self.line_drag or {}

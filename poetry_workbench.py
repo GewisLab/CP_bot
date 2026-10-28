@@ -37,6 +37,7 @@ def main():
     parser.add_argument('--gap-import-test',help='GAP 实际画稿导入界面验收；不联网、不连接机器')
     parser.add_argument('--raster-import-test',help='常见图片、识别阈值与去杂点界面验收；不联网、不连接机器')
     parser.add_argument('--editing-test',help='线条编辑、长按多选删除和字体实时替换界面验收；不联网、不连接机器')
+    parser.add_argument('--trajectory-test',help='素材库与轨迹组合界面验收；仅临时本机HTTP服务，不连接机器')
     parser.add_argument('--import-image',help='本地 PNG/JPG/BMP/WebP/GIF/TIFF/SVG/GAP 转线描；--poem 可选')
     parser.add_argument('--import-mode',choices=('centerline','edges'),default='centerline')
     parser.add_argument('--import-threshold',type=int,default=180)
@@ -49,6 +50,9 @@ def main():
     parser.add_argument('--instruction',help='配画修改要求，正文保持不变')
     args=parser.parse_args()
     if args.version:print('1.3.8');return
+    if args.trajectory_test:
+        from writer3.trajectory_testing import self_test
+        self_test(args.trajectory_test,ROOT);return
     if args.editing_test:
         from writer3.editing_testing import self_test
         self_test(args.editing_test,ROOT);return

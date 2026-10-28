@@ -1,0 +1,14 @@
+services:
+  materials:
+    build:
+      context: ../..
+      dockerfile: deploy/materials/Dockerfile
+    environment:
+      CP_BOT_LIBRARY_TOKEN: ${CP_BOT_LIBRARY_TOKEN:?Set CP_BOT_LIBRARY_TOKEN before starting}
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - material-data:/data
+    restart: unless-stopped
+volumes:
+  material-data:

@@ -25,9 +25,10 @@ from .poetry_workflow_ui import WorkflowUI,MODES
 from .v12_features import VersionFeatures
 from .manual_layout_ui import ManualLayoutUI
 from .image_import_ui import ImageImportUI
+from .trajectory_ui import TrajectoryUI
 
 
-class LegacyPoetryWorkbench(ImageImportUI,ManualLayoutUI,VersionFeatures,WorkflowUI,Workbench):
+class LegacyPoetryWorkbench(TrajectoryUI,ImageImportUI,ManualLayoutUI,VersionFeatures,WorkflowUI,Workbench):
     def __init__(self,root,artwork_file,data_dir,graphics,serial_factory=None):
         self.initialize_features(data_dir,graphics)
         self.graphics=Path(graphics);self.generating=False;self.ai_events=queue.Queue()
@@ -272,7 +273,7 @@ class LegacyPoetryWorkbench(ImageImportUI,ManualLayoutUI,VersionFeatures,Workflo
         if hasattr(self,'cancel_button'):
             if self.generating:self.cancel_button.pack(fill='x',pady=5)
             else:self.cancel_button.pack_forget()
-        for name in ('ai_button','modify_button','undo_button','import_image_button'):
+        for name in ('ai_button','modify_button','undo_button','import_image_button','trajectory_button'):
             button=getattr(self,name,None)
             if button is not None and button.winfo_exists():
                 enabled=not self.generating and not self.control.closing and 'settings' not in self.dirty_groups
@@ -488,6 +489,8 @@ class LegacyPoetryWorkbench(ImageImportUI,ManualLayoutUI,VersionFeatures,Workflo
         self.status.set('已导入设置。连接前手动移至机器左上角，连接后自动采用固定布局；笔高采用底部相对毫米数。')
 
     def close(self):
+        workspace=getattr(self,'trajectory_workspace',None)
+        if workspace is not None:workspace.close()
         self.flush_profile()
         self.cancel_generation()
         super().close()

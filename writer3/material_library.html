@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>诗词意象素材库 · CP_bot</title>
+<style>
+:root{color-scheme:light;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:#23382e;background:#f4f6f2}
+*{box-sizing:border-box}body{margin:0}header{padding:24px 5vw;background:#233e32;color:white}h1{margin:0;font-size:26px}header p{margin:5px 0;color:#d1dfd4}.shell{max-width:1500px;margin:auto;padding:24px 4vw}section{background:white;border:1px solid #dce4dc;border-radius:12px;padding:20px}label{display:block;font-size:14px;margin-bottom:5px}input,select,textarea,button{font:inherit}input,select,textarea{border:1px solid #bbcbbf;border-radius:6px;padding:9px;width:100%;background:white;color:inherit}textarea{resize:vertical}button{border:1px solid #b8c9bc;border-radius:6px;padding:9px 14px;background:#f3f7f3;color:#23382e;cursor:pointer}button:hover{background:#e4eee5}button:disabled{opacity:.45;cursor:default}.primary{background:#315e4b;color:white;border-color:#315e4b}.primary:hover{background:#244c39}.danger{color:#a23f32}.row{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.row>div{flex:1;min-width:140px}.connection{margin-bottom:18px}.connection .address{flex:2}.status{min-height:28px;margin:12px 0;color:#315e4b;white-space:pre-wrap}.status.error{color:#a23f32}.workspace{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:20px}h2{font-size:19px;margin:0 0 14px}.muted{font-size:13px;color:#697c70}.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:18px}.card{text-align:left;padding:15px;min-height:120px;display:flex;flex-direction:column;justify-content:space-between;word-break:break-word;background:#f8faf7}.card.active{border:2px solid #315e4b;background:#eaf2e9}.card strong{font-size:17px}.card small{color:#65766a}.field{margin-bottom:12px}.preview{background:#fafbf8;border:1px solid #e0e8df;aspect-ratio:5/3;margin:16px 0;display:grid;place-items:center;overflow:hidden}.preview img{width:100%;height:100%;object-fit:contain}.preview span{color:#768478}.actions{display:flex;flex-wrap:wrap;gap:8px}.divider{border-top:1px solid #e0e8df;margin:16px 0}.filetip{font-size:12px;color:#697c70}footer{margin:24px 0;color:#697c70;font-size:13px}@media(max-width:850px){.workspace{grid-template-columns:1fr}.shell{padding:16px}header{padding:20px}h1{font-size:23px}}
+</style>
+<header><h1>诗词意象素材库</h1><p>把意象存成可复用的线条，为下一幅作品快速取材。</p></header>
+<main class="shell">
+<section class="connection"><div class="row"><div class="address"><label for="token">访问令牌（服务器设置了令牌时填写，仅在本页内存中使用）</label><input id="token" type="password" autocomplete="off" placeholder="本机服务未设置令牌时可留空"></div><button id="connect" class="primary">连接素材库</button></div></section>
+<p id="status" class="status" role="status" aria-live="polite">连接后可分类上传、检索和下载轨迹。</p>
+<div class="workspace">
+<section><h2>检索意象</h2><form id="searchForm" class="row"><div><label for="query">关键词 / 诗词主题</label><input id="query" placeholder="如：落霞、孤鹜、山水"></div><div><label for="filterCategory">分类</label><select id="filterCategory"><option value="">全部分类</option></select></div><button type="submit">检索</button></form><p id="count" class="muted">尚未连接</p><div id="results" class="results"></div></section>
+<section><div class="row"><h2 id="formTitle">上传新素材</h2><button id="new" type="button">新素材</button></div>
+<form id="materialForm">
+<div class="field"><label for="name">素材名称 *</label><input id="name" required maxlength="120" placeholder="如：江面孤鹜"></div>
+<div class="row field"><div><label for="category">分类 *</label><input id="category" required maxlength="80" list="categories" value="未分类"><datalist id="categories"></datalist></div><div><label for="tags">意象标签（用逗号分隔）</label><input id="tags" placeholder="江水，飞鸟，秋景"></div></div>
+<div class="field"><label for="description">素材说明 / 适用诗句</label><textarea id="description" rows="2" maxlength="1200" placeholder="记录适用主题或素材来源"></textarea></div>
+<div id="uploadFields"><div class="field"><label for="file">图片或轨迹文件 *</label><input id="file" type="file" accept=".json,.svg,.gap,.png,.jpg,.jpeg,.jpe,.bmp,.webp,.gif,.tif,.tiff"><div class="filetip">单文件最多20MB。图片在服务器转线；SVG / GAP 保留矢量轨迹。</div></div>
+<div class="row field"><div><label for="mode">图片转换方式</label><select id="mode"><option value="centerline">线稿提取中心线</option><option value="edges">照片 / 彩图提取轮廓</option></select></div><div><label for="threshold">识别阈值（1–255）</label><input id="threshold" type="number" min="1" max="255" value="180"></div></div></div>
+<button id="save" type="submit" class="primary">上传并转线</button></form>
+<div class="preview"><span id="previewHint">选择素材查看轨迹</span><img id="preview" alt="所选意象的单线轨迹预览" hidden></div>
+<p id="detail" class="muted"></p><div class="actions"><button id="download" disabled>下载轨迹 JSON</button><button id="downloadSvg" disabled>导出 SVG</button><button id="source" disabled>下载原文件</button><button id="delete" class="danger" disabled>删除素材</button></div>
+</section></div>
+<footer>在桌面工作台打开“素材与轨迹”，连接同一服务器，即可检索素材、加入组合并继续编辑。预览与纸面输出请人工核对。</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let selected=null,previewUrl=null,items=[];
+function status(text,error=false){$('status').textContent=text;$('status').className='status'+(error?' error':'');}
+async function api(path,options={}){
+  const headers={...options.headers};if($('token').value)headers.Authorization='Bearer '+$('token').value;
+  if(options.body)headers['Content-Type']='application/json';
+  const response=await fetch(path,{...options,headers});
+  if(!response.ok){let message='HTTP '+response.status;try{message=(await response.json()).error||message;}catch{}throw Error(message);}
+  return response;
+}
+function fields(){return {name:$('name').value,category:$('category').value,tags:$('tags').value.split(/[,，]/).map(t=>t.trim()).filter(Boolean),description:$('description').value};}
+function card(item){const button=document.createElement('button');button.type='button';button.className='card'+(selected?.id===item.id?' active':'');
+  const title=document.createElement('strong');title.textContent=item.name;const detail=document.createElement('small');detail.textContent=item.category+' · '+item.path_count+' 条轨迹';
+  const tags=document.createElement('small');tags.textContent=item.tags.join(' · ');button.append(title,detail,tags);button.onclick=()=>choose(item.id).catch(e=>status(e.message,true));return button;}
+async function search(){
+  const data=await(await api('api/materials?'+new URLSearchParams({query:$('query').value,category:$('filterCategory').value}))).json();
+  items=data.items;$('results').replaceChildren(...items.map(card));$('count').textContent=`共 ${data.total} 项素材${data.total>200?'，当前显示前200项，请细化检索':''}`;
+  if(!items.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='没有匹配素材，可更换关键词或上传新素材。';$('results').append(empty);}
+  const previous=$('filterCategory').value;$('filterCategory').replaceChildren(new Option('全部分类',''),...data.categories.map(c=>new Option(c,c)));$('filterCategory').value=previous;
+  $('categories').replaceChildren(...data.categories.map(c=>{const option=document.createElement('option');option.value=c;return option;}));
+}
+async function choose(id){
+  const item=await(await api('api/materials/'+id)).json();
+  const blob=await(await api('api/materials/'+id+'/preview.svg')).blob();
+  selected=item;for(const key of ['name','category','description'])$(key).value=item[key];$('tags').value=item.tags.join('，');
+  $('uploadFields').hidden=true;$('formTitle').textContent='编辑素材信息';$('save').textContent='保存信息';
+  if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(blob);$('preview').src=previewUrl;$('preview').hidden=false;$('previewHint').hidden=true;
+  $('detail').textContent=item.path_count+' 条轨迹 · 原文件：'+item.source_name;
+  for(const key of ['download','downloadSvg','source','delete'])$(key).disabled=false;
+  $('results').replaceChildren(...items.map(card));status('已载入「'+item.name+'」；可下载至桌面轨迹工作台组合。');
+}
+function newMaterial(){selected=null;$('materialForm').reset();$('uploadFields').hidden=false;$('formTitle').textContent='上传新素材';$('save').textContent='上传并转线';
+  $('preview').hidden=true;$('previewHint').hidden=false;$('detail').textContent='';for(const key of ['download','downloadSvg','source','delete'])$(key).disabled=true;
+  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}$('results').replaceChildren(...items.map(card));}
+async function download(kind){if(!selected)return;const response=await api('api/materials/'+selected.id+'/'+kind);const url=URL.createObjectURL(await response.blob());
+  const link=document.createElement('a');link.href=url;link.download=kind==='source'?selected.source_name:selected.name+(kind==='preview.svg'?'.svg':'.trajectory.json');document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+$('connect').onclick=()=>search().then(()=>status('已连接素材库。')).catch(e=>status(e.message,true));
+$('searchForm').onsubmit=e=>{e.preventDefault();search().then(()=>status('检索完成。')).catch(e=>status(e.message,true));};
+$('new').onclick=newMaterial;
+$('materialForm').onsubmit=async e=>{e.preventDefault();$('save').disabled=true;try{
+  let value;if(selected){value=await(await api('api/materials/'+selected.id,{method:'PATCH',body:JSON.stringify(fields())})).json();}
+  else{const file=$('file').files[0];if(!file)throw Error('请选择图片或轨迹文件');if(file.size>20000000)throw Error('素材文件不能超过20MB');status('正在上传并转换轨迹…');
+    const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
+    value=await(await api('api/materials',{method:'POST',body:JSON.stringify({...fields(),filename:file.name,data_base64:btoa(binary),options:{mode:$('mode').value,threshold:Number($('threshold').value)}})})).json();}
+  await search();await choose(value.id);status('素材已保存，可检索和调用。');
+}catch(error){status(error.message,true);}finally{$('save').disabled=false;}};
+for(const [key,kind] of [['download','trajectory'],['downloadSvg','preview.svg'],['source','source']])$(key).onclick=()=>download(kind).catch(e=>status(e.message,true));
+$('delete').onclick=async()=>{if(!selected||!confirm('删除素材「'+selected.name+'」及服务器保存的原文件和轨迹？'))return;try{await api('api/materials/'+selected.id,{method:'DELETE'});newMaterial();await search();status('素材已删除。');}catch(error){status(error.message,true);}};
+search().then(()=>status('已连接素材库。')).catch(e=>status(e.message,true));
+</script>
+</html>

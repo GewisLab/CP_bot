@@ -252,6 +252,8 @@ def build_creation(app):
     app.cancel_button = ttk.Button(routes, text='取消生成', command=app.cancel_generation)
     app.import_image_button = ttk.Button(panel, text='导入图片 / SVG / GAP…', command=lambda: app.guard(app.import_image))
     app.import_image_button.pack(fill='x', pady=(0, 8))
+    app.trajectory_button = ttk.Button(panel, text='素材与轨迹组合…', command=lambda: app.guard(app.open_trajectory_workspace))
+    app.trajectory_button.pack(fill='x', pady=(0, 8))
     app.revision_toggle=ttk.Button(panel,text='修改配画 ▸',command=app.toggle_revision)
     app.revision_toggle.pack(fill='x',pady=(4,6))
     revision = app.revision_panel = ttk.Frame(panel,padding=4)
