@@ -476,8 +476,10 @@ class StudioUI:
             raise ValueError('当前显示候选，请先采用或切回当前作品再执行')
         self.cancel_layout_drag()
         if action not in ('up','down','ink','ink_dry'):
-            if self.kind.get()=='仅画图':self.apply_live_text()
+            requested_kind=self.kind.get()
+            if requested_kind=='仅画图':self.apply_live_text()
             else:self.flush_live_text()
+            self.kind.set(requested_kind)
         return super().run(action)
 
     def trial(self, kind, action='write'):
