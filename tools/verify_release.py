@@ -93,6 +93,12 @@ run=subprocess.run([str(exe),'--studio-test',str(report)],cwd=runtime,env=env,st
 assert run.returncode==0 and report.is_file(),('frozen_ui',run.returncode,run.stderr.decode('utf-8','replace')[:500])
 frozen=json.loads(report.read_text('utf-8'));assert frozen['ok'],frozen
 checks.extend(frozen['checks']);print('PASS frozen UI',flush=True)
+trajectory_report=target/'frozen_trajectory/report.json'
+run=subprocess.run([str(exe),'--trajectory-test',str(trajectory_report)],cwd=runtime,env=env,startupinfo=startup,
+                   capture_output=True,timeout=120)
+assert run.returncode==0 and trajectory_report.is_file(),('frozen_trajectory',run.returncode,run.stderr.decode('utf-8','replace')[:1000])
+trajectory=json.loads(trajectory_report.read_text('utf-8'));assert trajectory['ok'],trajectory
+checks.extend(trajectory['checks']);print('PASS frozen trajectory and live text',flush=True)
 result={'ok':True,'exe':str(exe),'native_window_title':window[1],'checks':checks,
         'python_and_codex_removed_from_PATH':True,'fresh_AppData':True,'only_exe_initially_copied':True,
         'hardware_executed':False,'live_provider_requested':False}

@@ -49,7 +49,7 @@ def main():
     parser.add_argument('--revise-scene',help='基于已有AI构图JSON联网修改')
     parser.add_argument('--instruction',help='配画修改要求，正文保持不变')
     args=parser.parse_args()
-    if args.version:print('1.4.0');return
+    if args.version:print('1.4.1');return
     if args.trajectory_test:
         from writer3.trajectory_testing import self_test
         self_test(args.trajectory_test,ROOT);return

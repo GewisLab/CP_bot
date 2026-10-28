@@ -60,7 +60,7 @@ class Setup:
     xy_jog_feed: float = 2000
     z_jog_feed: float = 60
     xy_step: float = 10
-    z_step: float = .05
+    z_step: float = .1
     jog_mode: str = 'step'
     x_sign: int = 1
     y_sign: int = -1
@@ -205,6 +205,8 @@ class Setup:
     def load(cls,path):
         value=json.loads(Path(path).read_text(encoding='utf-8'))
         if value.pop('schema',None) not in ('writer-setup/3','writer-setup/4','writer-setup/5'):raise ValueError('设置文件格式不符')
+        # Older settings without a Z step retain their original fine step.
+        value.setdefault('z_step', .05)
         if value.get('origin') is not None:
             value.setdefault('origin_frame',value.get('frame',''))
             value.setdefault('origin_wco_xy',None if value.get('wco') is None else value['wco'][:2])

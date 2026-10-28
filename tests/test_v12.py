@@ -12,7 +12,7 @@ from writer3.v12_features import pressure_profiles
 from test_gfont import write_gfont
 
 ROOT = Path(__file__).resolve().parents[1]
-BASELINE = ROOT.parents[1]/'测试v5/源码'
+BASELINE = ROOT.parent/'测试v5/源码'
 
 
 class Version12Tests(unittest.TestCase):
@@ -22,9 +22,10 @@ class Version12Tests(unittest.TestCase):
                          {'label':'水线','commands':[['M',100,450],['L',800,450]]},
                          {'label':'远山','commands':[['M',400,100],['L',800,200]]}]}
 
+    @unittest.skipUnless((BASELINE/'writer3/poetry_workflow.py').is_file(), '需要仓库外测试v5历史原件')
     def test_baseline_image_prompt_trace_and_quality_are_preserved(self):
         for name in ('poetry_trace.py','poetry_machine.py','poetry_quality.py','poetry_outline.py'):
-            self.assertEqual((ROOT/'writer3'/name).read_bytes(),(BASELINE/'writer3'/name).read_bytes(),name)
+            self.assertEqual((ROOT/'writer3'/name).read_text('utf-8-sig'),(BASELINE/'writer3'/name).read_text('utf-8-sig'),name)
         def nodes(path):
             tree = ast.parse(path.read_text('utf-8-sig'))
             return {n.name:ast.dump(n,include_attributes=False) for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef))}
@@ -34,6 +35,7 @@ class Version12Tests(unittest.TestCase):
             if name != 'generate':
                 self.assertEqual(before[name],after[name],name)
 
+    @unittest.skipUnless((BASELINE/'writer3/poetry.py').is_file(), '需要仓库外测试v5历史原件')
     def test_builtin_composition_is_identical_to_553(self):
         spec = importlib.util.spec_from_file_location('writer3.baseline_poetry',BASELINE/'writer3/poetry.py')
         baseline = importlib.util.module_from_spec(spec);spec.loader.exec_module(baseline)

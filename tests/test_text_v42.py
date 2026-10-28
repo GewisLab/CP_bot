@@ -21,6 +21,7 @@ class Text42Tests(unittest.TestCase):
                      {'label':'水','commands':[['M',100,450],['L',900,450]]},
                      {'label':'岸','commands':[['M',200,500],['L',800,500]]}]}
 
+    @unittest.skipUnless((ROOT.parent/'版本来源/4.2原件/writer3/poetry_ai.py').is_file(), '缺少仓库外4.2历史原件，未执行提示词比对')
     def test_prompt_and_composition_directions_match_the_attached_42_archive(self):
         path=ROOT.parent/'版本来源/4.2原件/writer3/poetry_ai.py'
         tree=ast.parse(path.read_text('utf-8-sig'))

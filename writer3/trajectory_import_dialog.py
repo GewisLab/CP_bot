@@ -28,8 +28,25 @@ class RasterImportDialog:
             ttk.Label(panel, text=label).pack(anchor='w', pady=(8,2))
             ttk.Entry(panel, textvariable=self.variables[key], width=22).pack(fill='x')
             if key=='threshold':
-                slider=ttk.Scale(panel, from_=1, to=255, command=lambda v:self.variables['threshold'].set(str(round(float(v)))))
+                def slide(v):
+                    value=str(round(float(v)))
+                    if self.variables['threshold'].get()!=value:self.variables['threshold'].set(value)
+                slider=ttk.Scale(panel, from_=1, to=255, command=slide)
                 slider.set(180);slider.pack(fill='x', pady=6)
+                syncing=False
+                def sync_slider(*args):
+                    nonlocal syncing
+                    if syncing:return
+                    try:value=int(self.variables['threshold'].get())
+                    except ValueError:return
+                    if not 1<=value<=255:return
+                    syncing=True
+                    try:slider.set(value)
+                    finally:syncing=False
+                slider_trace=self.variables['threshold'].trace_add('write',sync_slider)
+                def detach(event):
+                    if event.widget is window:self.variables['threshold'].trace_remove('write',slider_trace)
+                window.bind('<Destroy>',detach,add='+')
         ttk.Checkbutton(panel, text='去除杂点', variable=noise).pack(anchor='w', pady=10)
         ttk.Label(panel, text='参数改变后自动更新预览。确认前不会向组合加入轨迹；取消将跳过本张图片。', wraplength=220).pack(fill='x', pady=10)
         self.done = False
@@ -53,7 +70,8 @@ class RasterImportDialog:
             workspace.guard(apply)
         self.confirm = ttk.Button(footer, text='确认加入组合', command=confirm)
         self.confirm.pack(side='right')
-        ttk.Button(footer, text='取消本张', command=close).pack(side='right', padx=6)
+        self.cancel = ttk.Button(footer, text='取消本张', command=close)
+        self.cancel.pack(side='right', padx=6)
         self.preview=LiveImagePreview(window, preview, path, [*self.variables.values(),mode,noise], options,
             lambda ready:self.confirm.state(['!disabled'] if ready else ['disabled']),
             confirmation_hint='先调整参数与修线，再确认加入组合；取消不会导入当前图片。')

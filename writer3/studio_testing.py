@@ -172,6 +172,7 @@ def self_test(report_path, resources):
             controls.orientation.set('横排'); controls.count.set('7'); controls.apply_button.invoke(); pump()
             assert app.work['strokes'] == arranged['strokes']
             assert '60' in app.status.get()
+            controls.count.set('3'); controls.apply_button.invoke(); pump()
             check('one apply handles orientation and alignment; real glyph drag, undo, 60mm rejection')
             app.close_properties()
 
@@ -277,11 +278,37 @@ def self_test(report_path, resources):
             app.control.connect('SIMULATED'); pump(lambda: not app.control.busy and app.state.get('ready'))
             assert {'origin','up','down'}.issubset(app.control.setup.confirmed), (app.control.setup.confirmed,app.status.get())
             assert app.control.setup.origin==[wire.xyz[0]+110*app.control.setup.x_sign,wire.xyz[1]]
+            app.begin_positioning();pump()
+            assert tuple(app.z_step_box['values'])==('0.1','0.2','0.5','1')
+            assert app.z_step_box.cget('state')!='readonly'
+            assert app.z_up_button.winfo_viewable() and app.z_down_button.winfo_viewable()
+            assert app.z_up_button.winfo_y()==app.z_down_button.winfo_y()
+            for amount in (.1,.2,.5,1.,.3):
+                original=app.z_reference.height(wire.xyz[2]);app.z_step.set(str(amount))
+                app.z_down_button.invoke();pump(lambda:not app.control.busy)
+                assert abs(app.z_reference.height(wire.xyz[2])-(original-amount))<.002
+                app.z_up_button.invoke();pump(lambda:not app.control.busy)
+                assert abs(app.z_reference.height(wire.xyz[2])-original)<.002
+            sent=list(wire.tx);app.z_step.set('-1');app.z_down_button.invoke();pump()
+            assert wire.tx==sent and not app.control.busy
+            app.z_step.set('0.2');app.apply_jog();pump()
+            assert json.loads(app.control.setup_file.read_text('utf-8'))['z_step']==.2
+            capture_window(root,target.parent/'XY与Z轴步进.png')
+            app.jog_panel.pack_forget()
+            check('Z up/down controls below XY; preset and custom steps move simulated height correctly and invalid values send nothing')
             before=list(wire.tx)
             app.begin_positioning();pump();app.fixed_origin_button.invoke()
             pump(lambda:not app.control.busy)
             assert wire.tx==before or not any(line.startswith(b'G1 ') for line in wire.tx[len(before):])
             app.control.heights(4.1, .2, 0); pump(lambda: not app.control.busy and 'down' in app.control.setup.confirmed)
+            painting=[s['points'] for s in app.work['strokes'] if s['phase']=='painting']
+            for action in ('dry','write'):
+                app.control.last_result=None;app.trial('仅画图',action)
+                pump(lambda:not app.control.busy and app.control.last_result is not None,60)
+                assert app.control.last_result['completed']
+                assert app.control.last_program['preview']['paths']==painting
+            check('simulated painting-only dry run and real pen-down dispatch exclude every text stroke')
+            app.kind.set('完整书画')
             app.area_width.set('450');app.area_height.set('700');app.apply_settings();pump()
             assert app.work['paper_mm']==[450,700]
             app.open_settings('ink'); pump()
@@ -355,7 +382,8 @@ def self_test(report_path, resources):
             except ValueError:
                 pass
             app.control.link.pause_program(); pump(lambda: app.control.link.paused.is_set())
-            assert app.stop_button.winfo_viewable()
+            assert app.stop_button.winfo_viewable(), ('stop hidden', root.geometry(),
+                [(w.cget('text') if 'text' in w.keys() else str(w),w.winfo_manager(),w.winfo_width(),w.winfo_x()) for w in app.stop_button.master.winfo_children()])
             pump(lambda: app.resume_button.instate(['!disabled']))
             app.resume_button.invoke(); pump(lambda: not app.control.link.paused.is_set())
             wire.hold_barrier = False

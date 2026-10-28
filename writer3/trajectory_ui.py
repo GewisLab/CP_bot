@@ -193,7 +193,7 @@ class TrajectoryWorkspace(LineEditingUI):
             path = pending.pop(0)
             if path.suffix.lower() in RASTER_EXTENSIONS:
                 from .trajectory_import_dialog import RasterImportDialog
-                RasterImportDialog(self, path, lambda scene: accept(scene, path), next_file)
+                self.import_dialog=RasterImportDialog(self, path, lambda scene: accept(scene, path), next_file)
             else:
                 def read():
                     if path.stat().st_size > MAX_SOURCE_BYTES: raise ValueError(path.name + ' 超过20MB')

@@ -32,6 +32,7 @@ class Moxing2Tests(unittest.TestCase):
         kwargs.setdefault('transport', lambda *a: json.dumps(self.source, ensure_ascii=False))
         return generate_scene('春', self.settings, mode='moxing2', **kwargs)
 
+    @unittest.skipUnless((ROOT.parent/'版本来源/墨行AI2.0/design.py.original').is_file(), '缺少仓库外墨行AI2.0历史原件，未执行逐字比对')
     def test_original_prompt_schema_and_generation_functions_are_verbatim(self):
         def nodes(path):
             tree = ast.parse(path.read_text('utf-8'))
@@ -43,7 +44,7 @@ class Moxing2Tests(unittest.TestCase):
             return result
         original = ROOT.parent/'版本来源/墨行AI2.0/design.py.original'
         self.assertEqual(nodes(original), nodes(ROOT/'writer3/moxing2_engine.py'))
-        self.assertEqual(nodes(original), nodes(ROOT.parents[1]/'moxing_ai/design.py'))
+        self.assertEqual(nodes(original), nodes(ROOT.parent/'moxing_ai/design.py'))
 
     def test_q_and_c_convert_exactly_with_uniform_scale(self):
         scene = moxing2.convert_scene(self.source, '春')
