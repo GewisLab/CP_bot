@@ -58,7 +58,7 @@ def build_shell(app):
     nav=app.header_nav=ttk.Frame(top);nav.grid(row=0,column=0,sticky='w')
     actions=app.header_actions=ttk.Frame(top);actions.grid(row=0,column=1,sticky='e')
     ttk.Label(nav, text='书画工作台', style='Title.TLabel').pack(side='left')
-    ttk.Label(nav, text='v1.4', style='Muted.TLabel').pack(side='left', padx=(8, 22))
+    ttk.Label(nav, text='v1.4.1', style='Muted.TLabel').pack(side='left', padx=(8, 22))
     for label, value in [('创作排版', 'create'), ('机器书写', 'machine')]:
         ttk.Radiobutton(nav, text=label, variable=app.workspace, value=value, style='Nav.TRadiobutton').pack(side='left', padx=2)
     settings_menu = tk.Menu(root, tearoff=False)
@@ -159,14 +159,23 @@ def build_shell(app):
     ttk.Label(row, text='XY 步长 mm').pack(side='left')
     ttk.Combobox(row, textvariable=app.xy_step, values=('1', '5', '10', '50'), width=6).pack(side='right')
     grid = ttk.Frame(move); grid.pack(pady=3)
-    def jog_button(parent, text, axis, direction):
-        button = ttk.Button(parent, text=text, width=5, command=lambda: app.guard(lambda: app.jog(axis, direction, False)) if app.mode.get() == 'step' else None)
+    def jog_button(parent, text, axis, direction, width=5):
+        button = ttk.Button(parent, text=text, width=width, command=lambda: app.guard(lambda: app.jog(axis, direction, False)) if app.mode.get() == 'step' else None)
         button.bind('<ButtonPress-1>', lambda event: app.guard(lambda: app.jog(axis, direction, True)) if app.mode.get() == 'hold' else None)
         button.bind('<Leave>', lambda event: app.control.release_hold())
         app.jog_buttons.append(button)
         return button
     for text, axis, direction, r, c in [('↑', 'Y', -1, 0, 1), ('←', 'X', -1, 1, 0), ('→', 'X', 1, 1, 2), ('↓', 'Y', 1, 2, 1)]:
         jog_button(grid, text, axis, direction).grid(row=r, column=c, padx=2, pady=2)
+    row=ttk.Frame(move);row.pack(fill='x',pady=(6,3))
+    ttk.Label(row,text='Z 步长 mm').pack(side='left')
+    app.z_step_box=ttk.Combobox(row,textvariable=app.z_step,values=('0.1','0.2','0.5','1'),width=6)
+    app.z_step_box.pack(side='right')
+    row=ttk.Frame(move);row.pack(fill='x',pady=3)
+    app.z_up_button=jog_button(row,'Z 轴上移','Z',1,width=11)
+    app.z_up_button.pack(side='left',fill='x',expand=True,padx=(0,3))
+    app.z_down_button=jog_button(row,'Z 轴下移','Z',-1,width=11)
+    app.z_down_button.pack(side='left',fill='x',expand=True,padx=(3,0))
     row = ttk.Frame(move); row.pack(fill='x')
     ttk.Radiobutton(row, text='单步', variable=app.mode, value='step').pack(side='left')
     ttk.Radiobutton(row, text='按住移动', variable=app.mode, value='hold').pack(side='left', padx=5)

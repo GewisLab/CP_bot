@@ -36,7 +36,7 @@ class Workbench(InkControls,ExecutionPreview):
         self.setup_summary=tk.StringVar(root)
         self.stage=tk.StringVar(root,value='未运行')
         self.kind=tk.StringVar(root,value='短线与方框')
-        self.mode=tk.StringVar(root,value='step');self.xy_step=tk.StringVar(root,value='10');self.z_step=tk.StringVar(root,value='0.05')
+        self.mode=tk.StringVar(root,value='step');self.xy_step=tk.StringVar(root,value='10');self.z_step=tk.StringVar(root,value='0.1')
         self.xy_jog_feed=tk.StringVar(root,value='2000');self.z_jog_feed=tk.StringVar(root,value='60')
         self.up=tk.StringVar(root);self.down=tk.StringVar(root);self.ink_height=tk.StringVar(root)
         self.z_status=tk.StringVar(root)

@@ -39,6 +39,9 @@ def main():
             for path in sorted(folder.rglob('*')):
                 if path.is_file():
                     bundle.write(path, path.relative_to(temporary))
+    with zipfile.ZipFile(archive) as bundle:
+        bad=bundle.testzip()
+        if bad is not None:raise ValueError('独立包校验失败：'+bad)
     checksum = release/f'SHA256SUMS_v{manifest["app_version"]}.txt'
     checksum.write_text(''.join(f'{digest(path)}  {path.name}\n' for path in (exe, archive)), 'utf-8')
     print(json.dumps({'archive': str(archive), 'exe': str(exe), 'checksums': str(checksum)}, ensure_ascii=False))
