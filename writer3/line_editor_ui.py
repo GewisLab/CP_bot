@@ -61,7 +61,8 @@ class LineEditingUI:
     def _line_status(self):
         model=self.line_model
         if model is None:return
-        text=f'线条 {len(model.scene["paths"])} 条 · 已选 {len(model.selection)} 条'
+        count=sum(len(path['commands']) for path in model.scene['paths'])
+        text=f'线条 {len(model.scene["paths"])} 条 · 节点 {count} 个 · 已选 {len(model.selection)} 条'
         if model.edited:text+=' · 已手动编辑'
         if not model.scene['paths']:text+=' · 可切到新增线条重新绘制'
         self.status.set(text)

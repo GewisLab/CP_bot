@@ -117,7 +117,7 @@ class LegacyPoetryWorkbench(TrajectoryUI,ImageImportUI,ManualLayoutUI,VersionFea
         kind='test' if self.kind.get().startswith('短线') else 'single' if self.kind.get() in ('首字试写','单字春') else 'full'
         if self.work.get('schema')==SCHEMA and kind!='test':
             self.reflow_current()
-            return paths_for(self.work,self.control.setup,self.work.get('glyph_source',self.graphics),single=kind=='single')
+            return paths_for(self.work,self.control.setup,self.work.get('glyph_source',self.graphics),single=kind=='single',painting_only=self.kind.get()=='仅画图')
         if kind!='test':raise ValueError('请先生成或导入带有逐字字格尺寸的书画，确认每字至少60×60 mm后再执行')
         return strokes_for(self.work,kind,self.control.setup)
 
@@ -405,9 +405,11 @@ class LegacyPoetryWorkbench(TrajectoryUI,ImageImportUI,ManualLayoutUI,VersionFea
         self.save_history()
         self.work=work;self.sync_text_flow_controls();self.last_bundle=target;self.kind.set('完整书画');self.preview()
         if self.control.active!='run':self.execution=None;self.preview()
-        state=str(self.poem_input.cget('state'));self.poem_input.configure(state='normal')
-        self.poem_input.delete('1.0','end');self.poem_input.insert('1.0',work['input'])
-        self.poem_input.configure(state=state)
+        if not getattr(self,'preserve_live_editor',False):
+            state=str(self.poem_input.cget('state'));self.poem_input.configure(state='normal')
+            self.poem_input.delete('1.0','end');self.poem_input.insert('1.0',work['input'])
+            self.poem_input.edit_modified(False)
+            self.poem_input.configure(state=state)
         self.status.set('已生成：'+work['title']+' · '+str(len(work['strokes']))+'笔，已保存。')
         self.draw_generator_preview()
         return target

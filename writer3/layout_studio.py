@@ -62,7 +62,7 @@ def build_shell(app):
     for label, value in [('创作排版', 'create'), ('机器书写', 'machine')]:
         ttk.Radiobutton(nav, text=label, variable=app.workspace, value=value, style='Nav.TRadiobutton').pack(side='left', padx=2)
     settings_menu = tk.Menu(root, tearoff=False)
-    for label, tab in [('模型服务…', 'model'), ('纸面与速度…', 'layout'), ('字体提按…', 'brush'), ('自动补墨…', 'ink'), ('设备轴向…', 'z')]:
+    for label, tab in [('模型与服务…', 'model'), ('纸面与速度…', 'layout'), ('字体提按…', 'brush'), ('自动补墨…', 'ink'), ('设备轴向…', 'z')]:
         settings_menu.add_command(label=label, command=lambda tab=tab: app.guard(lambda: app.open_settings(tab)))
     button = ttk.Menubutton(actions, text='设置', menu=settings_menu, width=5); button.pack(side='right')
     tools = tk.Menu(root, tearoff=False)
@@ -183,11 +183,11 @@ def build_shell(app):
     app.button(row, '浅 0.05', lambda: app.trim(-.05), side='left', fill='x', expand=True)
     app.button(row, '深 0.05', lambda: app.trim(.05), side='left', fill='x', expand=True, padx=(5, 0))
     trials = tk.Menu(root, tearoff=False)
-    for label, kind, action in [('移到首笔', '完整书画', 'locate'), ('空走外框', '完整书画', 'bounds'), ('离纸预演', '完整书画', 'dry'), ('短线与方框', '短线与方框', 'write'), ('首字试写', '首字试写', 'write')]:
+    for label, kind, action in [('移到首笔', '完整书画', 'locate'), ('空走外框', '完整书画', 'bounds'), ('离纸预演', '完整书画', 'dry'), ('仅画图 · 预演', '仅画图', 'dry'), ('仅画图 · 试画', '仅画图', 'write'), ('短线与方框', '短线与方框', 'write'), ('首字试写', '首字试写', 'write')]:
         trials.add_command(label=label, command=lambda k=kind, a=action: app.guard(lambda: app.trial(k, a)))
     app.trial_button = ttk.Menubutton(heights, text='试写与预演 ▾', menu=trials); app.trial_button.pack(fill='x', pady=5)
     # Compatibility variable binding; selecting trials is now via the menu.
-    app.kind_box = ttk.Combobox(heights, textvariable=app.kind, values=('短线与方框', '首字试写', '完整书画'), state='readonly')
+    app.kind_box = ttk.Combobox(heights, textvariable=app.kind, values=('短线与方框', '首字试写', '完整书画', '仅画图'), state='readonly')
     optional = section(machine, '按需功能')
     ttk.Label(optional, textvariable=app.optional_summary, wraplength=240, style='Muted.TLabel').pack(fill='x', pady=4)
     row = ttk.Frame(optional); row.pack(fill='x')
@@ -220,8 +220,10 @@ def build_creation(app):
     root = app.root; panel = app.creation_panel
     creative = section(panel, '创作内容')
     ttk.Label(creative, text='诗句正文', style='Muted.TLabel').pack(anchor='w')
-    app.poem_input = tk.Text(creative, height=3, width=22, font=('Microsoft YaHei UI', 13), relief='flat', highlightthickness=1, highlightbackground='#d4ddd5', padx=9, pady=8, wrap='word')
-    app.poem_input.pack(fill='x', pady=(4, 8)); app.poem_input.insert('1.0', app.work.get('title', '春江水暖鸭先知'))
+    app.poem_input = tk.Text(creative, height=3, width=22, font=('Microsoft YaHei UI', 13), relief='flat', highlightthickness=1, highlightbackground='#d4ddd5', padx=9, pady=8, wrap='word',undo=True)
+    app.poem_input.pack(fill='x', pady=(4, 8)); app.poem_input.insert('1.0', app.work.get('input', app.work.get('title', '春江水暖鸭先知')))
+    app.poem_input.edit_modified(False)
+    ttk.Label(creative,text='正文与文字排版修改后自动更新画面',style='Muted.TLabel',wraplength=230).pack(fill='x')
     app.font_panel = ttk.Frame(creative); app.font_panel.pack(fill='x', pady=(0, 4))
     ttk.Label(app.font_panel, text='字体', style='Muted.TLabel').pack(anchor='w')
     routes = section(app.route_host, '配画方案')
@@ -251,7 +253,6 @@ def build_creation(app):
     app.ai_status_label.pack(fill='x', pady=6)
     app.cancel_button = ttk.Button(routes, text='取消生成', command=app.cancel_generation)
     app.import_image_button = ttk.Button(panel, text='导入图片 / SVG / GAP…', command=lambda: app.guard(app.import_image))
-    app.import_image_button.pack(fill='x', pady=(0, 8))
     app.trajectory_button = ttk.Button(panel, text='素材与轨迹组合…', command=lambda: app.guard(app.open_trajectory_workspace))
     app.trajectory_button.pack(fill='x', pady=(0, 8))
     app.revision_toggle=ttk.Button(panel,text='修改配画 ▸',command=app.toggle_revision)

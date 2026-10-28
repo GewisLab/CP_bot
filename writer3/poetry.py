@@ -327,10 +327,14 @@ def layout_signature(setup):
     return {k:getattr(setup,k) for k in ('char_size','inset','area_width','area_height','edge_clearance','top_margin')}
 
 
-def paths_for(work, setup, graphics, single=False):
+def paths_for(work, setup, graphics, single=False, painting_only=False):
     if work.get('layout_signature') != layout_signature(setup) or 'lettering_size' not in work:
         work = compose(work['input'],work['scene'],setup,work.get('glyph_source',graphics),work.get('manual_layout'))
-    strokes = [s['points'] for s in work['strokes'] if not single or s.get('char_index')==0]
+    strokes = [s['points'] for s in work['strokes'] if (s['phase']=='painting' if painting_only else not single or s.get('char_index')==0)]
+    if painting_only:
+        if not strokes:raise ValueError('当前作品没有可执行的画图轨迹')
+        check_bounds(strokes,setup)
+        return strokes
     if single and work.get('drawing_only'):raise ValueError('当前是纯画作，请选择“完整书画”执行或先添加正文')
     check_bounds(strokes,setup)
     from .lettering_size import validate

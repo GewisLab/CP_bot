@@ -101,6 +101,46 @@ class StudioUI:
         self.poem_input.bind('<<Modified>>', self.editor_changed, add='+')
         self.refresh_gfont_choices()
 
+    def editor_changed(self,event=None):
+        changed=self.poem_input.edit_modified()
+        super().editor_changed(event)
+        if not changed or not hasattr(self,'layout_editor') or getattr(self,'preserve_live_editor',False):return
+        timer=getattr(self,'live_text_timer',None)
+        if timer is not None:self.root.after_cancel(timer)
+        self.live_text_target=self.preview_target.get()
+        self.live_text_timer=self.root.after(300,self.apply_live_text)
+
+    def apply_live_text(self):
+        timer=getattr(self,'live_text_timer',None)
+        if timer is not None:self.root.after_cancel(timer)
+        self.live_text_timer=None
+        if getattr(self,'live_text_target',self.preview_target.get())!=self.preview_target.get():return
+        if self.control.closing:return
+        if self.generating or self.control.busy:
+            self.live_text_timer=self.root.after(300,self.apply_live_text);return
+        original=self.displayed_work();raw=self.editor_text()
+        if original.get('schema')!=SCHEMA or raw==original.get('input'):return
+        if 'settings' in self.dirty_groups:
+            self.status.set('正文尚未更新：请先应用纸面参数');return
+        try:
+            from .text_replacement import replace_text
+            graphics=self.graphics
+            if raw.strip():self.prepare_font(raw);graphics=self.graphics
+            work=replace_text(original,self.control.setup,graphics,raw)
+            self.cancel_layout_drag();self.execution=None
+            self.preserve_live_editor=True
+            try:self.commit_manual_layout(work)
+            finally:self.preserve_live_editor=False
+            self.status.set('正文已实时更新并保存，配画沿用当前构图。')
+        except (ValueError,OSError) as exc:
+            self.status.set('正文尚未更新：'+str(exc))
+
+    def flush_live_text(self):
+        self.apply_live_text()
+        work=self.displayed_work()
+        if work.get('schema')==SCHEMA and self.editor_text()!=work.get('input'):
+            raise ValueError('正文尚未成功排版，请先修正输入或纸面参数')
+
     def select_glyph_source(self,path):
         if self.generating or self.control.busy:raise ValueError('请等待当前任务完成再更换字体')
         from .font_replacement import replace_font
@@ -108,7 +148,12 @@ class StudioUI:
         original=self.displayed_work()
         graphics=Path(path) if path else self.builtin_graphics
         # Validate the replacement before saving the active-font preference.
-        replacement=replace_font(original,self.control.setup,graphics) if original.get('schema')==SCHEMA else None
+        replacement=None
+        if original.get('schema')==SCHEMA:
+            if draft!=original.get('input'):
+                from .text_replacement import replace_text
+                replacement=replace_text(original,self.control.setup,graphics,draft)
+            else:replacement=replace_font(original,self.control.setup,graphics)
         super().select_glyph_source(path)
         if replacement is not None:
             self.cancel_layout_drag()
@@ -150,6 +195,7 @@ class StudioUI:
         self.cancel_layout_drag()
         machine = self.workspace.get() == 'machine'
         if machine:
+            if self.preview_target.get()=='candidate':self.switch_preview('current')
             self.creation_outer.grid_remove()
             self.machine_outer.grid(row=0, column=0, sticky='nsew', padx=(0, 14))
             self.preview_target.set('current')
@@ -161,6 +207,9 @@ class StudioUI:
         self.preview()
 
     def switch_preview(self, target):
+        changed=target!=self.preview_target.get()
+        if target!=self.preview_target.get() and getattr(self,'live_text_timer',None) is not None:
+            self.apply_live_text()
         if target == 'candidate' and not self.candidate:
             self.status.set('还没有候选，请先生成或导入图像。'); return
         if target == 'candidate' and self.execution and self.execution['running']:
@@ -173,6 +222,10 @@ class StudioUI:
         if not self.control.busy:
             self.execution = None
         self._candidate_display = None
+        work=self.displayed_work()
+        if changed and work.get('schema')==SCHEMA and self.editor_text()!=work.get('input',''):
+            self.poem_input.delete('1.0','end');self.poem_input.insert('1.0',work.get('input',''))
+            self.poem_input.edit_modified(False)
         self.sync_text_flow_controls()
         self.sync_studio_controls()
         self.preview()
@@ -216,12 +269,15 @@ class StudioUI:
         if self.preview_target.get() != 'candidate':
             return super().commit_manual_layout(work)
         value = copy.deepcopy(self.candidate)
+        value['input']=work['input'];value['scene']=copy.deepcopy(work['scene'])
         value['glyph_source']=work['glyph_source']
         value['manual_layout'] = copy.deepcopy(work.get('manual_layout'))
         report = copy.deepcopy(value['report'])
         report['glyph_source']=work['glyph_source']
         if work.get('generation',{}).get('font_replacement'):
             report['font_replacement']=copy.deepcopy(work['generation']['font_replacement'])
+        if work.get('generation',{}).get('text_replacement'):
+            report['text_replacement']=copy.deepcopy(work['generation']['text_replacement'])
         report['manual_layout'] = copy.deepcopy(work.get('manual_layout'))
         save_bundle(work, value['folder'], report)
         value['report'] = report
@@ -351,6 +407,11 @@ class StudioUI:
                                              None if all_glyphs else self.layout_editor.selected_glyph))
 
     def change_text_flow(self, center=False, frame=False):
+        flow=self.text_flow_controls.read()
+        alignment=self.text_flow_controls.read_frame_alignment()
+        paper_center=self.text_flow_controls.paper_center.get()
+        self.flush_live_text()
+        if self.execution and not self.control.busy:self.execution=None
         if not self.layout_editable():
             raise ValueError('请先结束当前操作，并应用纸面参数后调整排版')
         original = self.displayed_work()
@@ -360,11 +421,11 @@ class StudioUI:
         base['generation'] = copy.deepcopy(original.get('generation', {}))
         try:
             work = set_alignment(base, self.control.setup, original.get('manual_layout'),
-                                 self.text_flow_controls.read_frame_alignment(), self.text_flow_controls.read())
-            if center or self.text_flow_controls.paper_center.get():
+                                 alignment, flow)
+            if center or paper_center:
                 work = center_on_paper(base, self.control.setup, work['manual_layout'])
         except ValueError as exc:
-            self.sync_text_flow_controls(); self.text_flow_controls.feedback.set(str(exc)); raise
+            self.text_flow_controls.feedback.set(str(exc)); raise
         self.commit_manual_layout(work)
 
     def reset_manual_layout(self):
@@ -414,16 +475,24 @@ class StudioUI:
         if self.preview_target.get() == 'candidate':
             raise ValueError('当前显示候选，请先采用或切回当前作品再执行')
         self.cancel_layout_drag()
+        if action not in ('up','down','ink','ink_dry'):
+            requested_kind=self.kind.get()
+            if requested_kind=='仅画图':self.apply_live_text()
+            else:self.flush_live_text()
+            self.kind.set(requested_kind)
         return super().run(action)
 
     def trial(self, kind, action='write'):
         if self.control.busy:
             raise ValueError('请等待当前动作完成')
+        if kind=='仅画图':self.apply_live_text()
+        else:self.flush_live_text()
         self.switch_preview('current')
         self.workspace.set('machine')
         self.kind.set(kind); self.reset_preview(); self.run(action)
 
     def start_full_work(self):
+        self.flush_live_text()
         self.switch_preview('current')
         self.workspace.set('machine')
         self.kind.set('完整书画')
@@ -444,11 +513,13 @@ class StudioUI:
     def export_artwork(self):
         if self.preview_target.get() == 'candidate':
             raise ValueError('请先采用候选，或切回当前作品再导出')
+        self.flush_live_text()
         return super().export_artwork()
 
     def export_gcode(self):
         if self.preview_target.get() == 'candidate':
             raise ValueError('请先采用候选，或切回当前作品再导出')
+        self.flush_live_text()
         return super().export_gcode()
 
     def import_legacy_settings(self):

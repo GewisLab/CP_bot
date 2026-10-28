@@ -180,7 +180,7 @@ class VersionFeatures:
         motion = action not in ('up','down','ink','ink_dry')
         paths = self.paths() if motion else []
         profiles = None
-        if motion and self.work.get('schema')==SCHEMA and not self.kind.get().startswith('短线') and (action=='write' or self.brush_profile.configured):
+        if motion and self.work.get('schema')==SCHEMA and not self.kind.get().startswith('短线') and self.kind.get()!='仅画图' and (action=='write' or self.brush_profile.configured):
             profiles = self.brush_profiles(self.work,self.kind.get()=='首字试写')
         self._run_work = self.work;self._run_kind = self.kind.get()
         self.control.run(paths,action,profiles,copy.deepcopy(self.brush_profile))

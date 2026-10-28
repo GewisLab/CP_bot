@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import copy
-import os
+import webbrowser
 import queue
 import threading
 import tkinter as tk
@@ -34,16 +34,18 @@ class TrajectoryWorkspace(LineEditingUI):
         self.on_ready = lambda ready: None
         self.actions = []
         self.library_items = {}
+        self.zoom = 1.; self.pan = [0., 0.]
+        self.group_choice = tk.StringVar(self.window)
+        self.angle = tk.StringVar(self.window, value='15')
+        self.merge_gap = tk.StringVar(self.window, value='0')
+        self.simplify_error = tk.StringVar(self.window, value='0.6')
 
         files = ttk.Frame(self.window, padding=(12, 8)); files.pack(fill='x')
         for text, action in (('导入多个文件…', self.import_files), ('保存轨迹 JSON…', self.save_json),
                              ('导出 SVG…', self.save_svg), ('生成纸面候选', self.stage)):
             self.action_button(files, text, action).pack(side='left', padx=(0, 6))
         self.selected_only = tk.BooleanVar(self.window)
-        ttk.Checkbutton(files, text='仅保存 / 上传选中线条', variable=self.selected_only).pack(side='left')
-        self.keep_text = tk.BooleanVar(self.window, value=bool(app.editor_text().strip()))
-        ttk.Checkbutton(files, text='候选保留正文', variable=self.keep_text).pack(side='right')
-
+        ttk.Checkbutton(files, text='仅导出选中线条', variable=self.selected_only).pack(side='left')
         self.status_label = ttk.Label(self.window, textvariable=self.status, padding=12, wraplength=1150, foreground='#315f4c')
         self.status_label.pack(side='bottom', fill='x')
 
@@ -56,24 +58,49 @@ class TrajectoryWorkspace(LineEditingUI):
         drawing = ttk.Frame(editor)
         self.canvas = tk.Canvas(drawing, bg='#f7f9f5', highlightthickness=1, highlightbackground='#cfdbd0')
         self.build_line_editor(bar)
-        operations = ttk.Frame(editor); operations.pack(fill='x', pady=(0, 6))
-        for index, (text, operation) in enumerate((('缩小', lambda: self.line_model.transform(.8)),
-                                ('放大', lambda: self.line_model.transform(1.25)),
-                                ('左转15°', lambda: self.line_model.transform(degrees=-15)),
-                                ('右转15°', lambda: self.line_model.transform(degrees=15)),
-                                ('反向', lambda: self.line_model.reverse()),
+        operations = ttk.LabelFrame(editor, text='选中线条的变换与整合', padding=6); operations.pack(fill='x', pady=(0, 6))
+        for text, operation in (('缩小线条', lambda: self.line_model.transform(.8)),
+                                ('放大线条', lambda: self.line_model.transform(1.25)),
+                                ('反向', self.reverse_selected),
                                 ('前移', lambda: self.line_model.reorder(-1)),
                                 ('后移', lambda: self.line_model.reorder(1)),
-                                ('按笔序拼接', lambda: self.line_model.join()))):
-            self.action_button(operations, text, lambda operation=operation: self._line_commit(operation), width=7).grid(row=index//4, column=index%4, sticky='ew', padx=2, pady=2)
-        operations.columnconfigure((0, 1, 2, 3), weight=1)
-        ttk.Label(editor, text='拖动移动 · 长按拖框多选 · 节点模式拖动端点。拼接会在间隙加入实际落笔连接线；可先调整笔序与方向。', wraplength=780).pack(fill='x', pady=(0, 6))
+                                ('按笔序拼接', lambda: self.line_model.join())):
+            self.action_button(operations, text, lambda operation=operation: self._line_commit(operation), width=10).pack(side='left', padx=2)
+        controls = ttk.Frame(editor); controls.pack(fill='x', pady=4)
+        ttk.Label(controls, text='旋转角度 °').pack(side='left')
+        ttk.Entry(controls, textvariable=self.angle, width=7).pack(side='left', padx=4)
+        self.action_button(controls, '应用旋转', lambda: self._line_commit(lambda: self.line_model.transform(degrees=float(self.angle.get())))).pack(side='left')
+        ttk.Label(controls, text='  接点距离').pack(side='left')
+        ttk.Entry(controls, textvariable=self.merge_gap, width=5).pack(side='left')
+        ttk.Label(controls, text='  简化精度').pack(side='left')
+        ttk.Entry(controls, textvariable=self.simplify_error, width=5).pack(side='left')
+        self.action_button(controls, '整合精简', lambda: self._line_commit(lambda: self.line_model.consolidate(float(self.merge_gap.get()), float(self.simplify_error.get())))).pack(side='left', padx=4)
+        groups = ttk.Frame(editor); groups.pack(fill='x', pady=4)
+        ttk.Label(groups, text='按意象选择').pack(side='left')
+        self.group_box = ttk.Combobox(groups, textvariable=self.group_choice, state='readonly', width=26)
+        self.group_box.pack(side='left', padx=5)
+        self.group_box.bind('<<ComboboxSelected>>', self.select_group)
+        self.action_button(groups, '全选', self.select_all).pack(side='left')
+        self.action_button(groups, '适合窗口', self.reset_view).pack(side='right')
+        self.zoom_label = ttk.Label(groups, text='100%'); self.zoom_label.pack(side='right', padx=8)
+        ttk.Label(editor, text='滚轮缩放视图 · 中键拖动画布 · Ctrl/Shift 多选 · 截断模式点击断开后选择片段删除 · 局部擦除拖框（有选择时仅擦选中线条）', wraplength=780).pack(fill='x', pady=4)
+        ttk.Label(editor, text='整合只连接距离以内的端点（0=重合），精度越大节点越少；拼接会新增落笔连接线。所有编辑均可撤销。', wraplength=780).pack(fill='x', pady=4)
         drawing.pack(fill='both', expand=True)
-        self.path_list = tk.Listbox(drawing, width=20, exportselection=False, selectmode='extended')
-        self.path_list.pack(side='right', fill='y', padx=(8, 0))
+        listing = ttk.Frame(drawing); listing.pack(side='right', fill='y', padx=(8, 0))
+        self.path_list = tk.Listbox(listing, width=20, exportselection=False, selectmode='extended')
+        scrollbar = ttk.Scrollbar(listing, orient='vertical', command=self.path_list.yview)
+        scrollbar.pack(side='right', fill='y')
+        self.path_list.configure(yscrollcommand=scrollbar.set)
+        self.path_list.pack(side='left', fill='y')
         self.path_list.bind('<<ListboxSelect>>', self.select_paths)
         self.canvas.pack(side='left', fill='both', expand=True)
         self.canvas.bind('<Configure>', lambda event: self.draw())
+        self.line_mode_box.configure(values=('选择 / 移动', '新增线条', '编辑节点', '截断线条', '局部擦除'))
+        self.canvas.bind('<MouseWheel>', self.zoom_wheel)
+        self.canvas.bind('<Button-4>', self.zoom_wheel)
+        self.canvas.bind('<Button-5>', self.zoom_wheel)
+        self.canvas.bind('<ButtonPress-2>', self.pan_start)
+        self.canvas.bind('<B2-Motion>', self.pan_motion)
         self.line_model = LineEditor(self.result['scene'])
         self.window.protocol('WM_DELETE_WINDOW', self.close)
         self.poll_timer = self.window.after(40, self.poll)
@@ -94,16 +121,12 @@ class TrajectoryWorkspace(LineEditingUI):
 
     def build_library(self, parent):
         ttk.Label(parent, text='诗词意象素材库', font=('Microsoft YaHei UI', 12, 'bold')).pack(anchor='w', pady=(0, 8))
-        self.url = tk.StringVar(self.window, value=os.environ.get('CP_BOT_LIBRARY_URL', 'http://127.0.0.1:8765'))
-        self.token = tk.StringVar(self.window, value=os.environ.get('CP_BOT_LIBRARY_TOKEN', ''))
         self.query = tk.StringVar(self.window)
         self.category_filter = tk.StringVar(self.window)
-        self.fields = {key: tk.StringVar(self.window, value='未分类' if key == 'category' else '')
-                       for key in ('name', 'category', 'tags', 'description')}
-        for label, variable, secret in (('服务器地址', self.url, False), ('访问令牌（可留空，仅本次窗口）', self.token, True),
-                                        ('主题关键词', self.query, False)):
-            ttk.Label(parent, text=label).pack(anchor='w')
-            ttk.Entry(parent, textvariable=variable, show='●' if secret else '', width=30).pack(fill='x', pady=(2, 5))
+        ttk.Label(parent, text='主题关键词').pack(anchor='w')
+        query_entry = ttk.Entry(parent, textvariable=self.query, width=30)
+        query_entry.pack(fill='x', pady=5)
+        query_entry.bind('<Return>', lambda event: self.guard(self.search_library))
         ttk.Label(parent, text='分类（留空为全部）').pack(anchor='w')
         self.category_box = ttk.Combobox(parent, textvariable=self.category_filter, width=28)
         self.category_box.pack(fill='x', pady=(2, 5))
@@ -112,14 +135,15 @@ class TrajectoryWorkspace(LineEditingUI):
         self.material_list.pack(fill='both', expand=True, pady=4)
         self.material_list.bind('<<ListboxSelect>>', lambda event: self.guard(self.preview_material))
         self.action_button(parent, '将所选素材加入组合', self.add_material).pack(fill='x', pady=4)
-        ttk.Separator(parent).pack(fill='x', pady=8)
-        for key, label in (('name', '素材名称'), ('category', '分类'), ('tags', '标签（逗号分隔）'), ('description', '说明 / 适用诗句')):
-            ttk.Label(parent, text=label).pack(anchor='w')
-            ttk.Entry(parent, textvariable=self.fields[key]).pack(fill='x', pady=(2, 5))
-        self.action_button(parent, '上传组合轨迹为新素材', self.upload_material).pack(fill='x', pady=4)
+        self.action_button(parent, '在网页管理 / 上传素材', self.open_library_web).pack(fill='x', pady=8)
+        ttk.Label(parent, text='上传与管理在网页进行。服务器地址可在主工作台“模型与服务”中修改。', wraplength=240).pack(fill='x', pady=4)
 
     def client(self):
-        return MaterialClient(self.url.get().strip(), self.token.get().strip())
+        from .material_settings import library_url
+        return MaterialClient(library_url(self.app))
+
+    def open_library_web(self):
+        webbrowser.open(self.client().base_url + '/')
 
     def run_background(self, operation, apply, message):
         if self.working:
@@ -161,16 +185,42 @@ class TrajectoryWorkspace(LineEditingUI):
                                                 filetypes=[('图片及轨迹', SOURCE_PATTERNS)])
         if not paths:
             return
-        paths = tuple(Path(path) for path in paths)
-        def read_all():
-            scenes = []
-            for path in paths:
-                if path.stat().st_size > MAX_SOURCE_BYTES:
-                    raise ValueError(path.name + ' 超过20MB')
-                scenes.append(load_source(path.read_bytes(), path.name))
-            return scenes
-        self.run_background(read_all, lambda scenes: self._line_commit(lambda: self.line_model.append(scenes)),
-                            '正在读取与转换轨迹…')
+        from .image_import import RASTER_EXTENSIONS
+        pending = list(map(Path, paths))
+        def next_file():
+            if self.closed or not pending:
+                return
+            path = pending.pop(0)
+            if path.suffix.lower() in RASTER_EXTENSIONS:
+                from .trajectory_import_dialog import RasterImportDialog
+                RasterImportDialog(self, path, lambda scene: accept(scene, path), next_file)
+            else:
+                def read():
+                    if path.stat().st_size > MAX_SOURCE_BYTES: raise ValueError(path.name + ' 超过20MB')
+                    return load_source(path.read_bytes(), path.name)
+                def apply(scene):
+                    accept(scene, path); next_file()
+                self.run_background(read, apply, '正在读取轨迹…')
+        def accept(scene, path):
+            self.append_imagery(scene, path.stem, preserve_groups=path.suffix.lower()=='.json')
+        next_file()
+
+    def append_imagery(self, scene, name, preserve_groups=False):
+        scene = copy.deepcopy(scene)
+        names = {p['label'].split('/')[0] for p in self.line_model.scene['paths']}
+        mapping = {}
+        for i, path in enumerate(scene['paths']):
+            original = path['label'].split('/')[0] if preserve_groups and '/' in path['label'] else name
+            if original not in mapping:
+                group = original.replace('/', '／')[:40] or '意象'; count = 2
+                while group in names:
+                    group = f'{original[:34]} ({count})'; count += 1
+                mapping[original] = group; names.add(group)
+            detail = path['label'].split('/',1)[-1] if preserve_groups else f'{i+1} {path["label"]}'
+            path['label'] = f'{mapping[original]}/{detail}'[:80]
+        self.line_model.append([scene])
+        self._line_commit(lambda: None)
+        self.group_choice.set(next(iter(mapping.values()), ''))
 
     def export_scene(self):
         return self.line_model.selected_scene() if self.selected_only.get() else copy.deepcopy(self.line_model.scene)
@@ -203,8 +253,8 @@ class TrajectoryWorkspace(LineEditingUI):
         if self.closed or self.line_model is None:
             return
         width, height = max(100, self.canvas.winfo_width()), max(100, self.canvas.winfo_height())
-        scale = min((width-20)/1000, (height-20)/600)
-        x, y = (width-1000*scale)/2, (height-600*scale)/2
+        scale = min((width-20)/1000, (height-20)/600) * self.zoom
+        x, y = (width-1000*scale)/2+self.pan[0], (height-600*scale)/2+self.pan[1]
         self.canvas.delete('all')
         self.canvas.create_rectangle(x, y, x+1000*scale, y+600*scale, fill='white', outline='#cad7cb')
         self.draw_lines(self.canvas, scale, x, y)
@@ -217,7 +267,65 @@ class TrajectoryWorkspace(LineEditingUI):
             self.path_list.selection_clear(0, 'end')
             for index in sorted(self.line_model.selection):
                 self.path_list.selection_set(index)
+        self.group_box.configure(values=list(dict.fromkeys(p['label'].split('/')[0] for p in self.line_model.scene['paths'])))
+        self.zoom_label.configure(text=f'{self.zoom:.0%}')
         self.sync_line_buttons()
+
+    def reverse_selected(self):
+        return self.line_model.reverse()
+
+    def select_group(self, event=None):
+        if self.working:return
+        self.line_model.selection = {i for i,p in enumerate(self.line_model.scene['paths']) if p['label'].split('/')[0] == self.group_choice.get()}
+        self._line_status(); self.draw()
+
+    def select_all(self):
+        self.line_model.selection = set(range(len(self.line_model.scene['paths'])))
+        self._line_status(); self.draw()
+
+    def reset_view(self):
+        self.zoom = 1.; self.pan = [0.,0.]; self.draw()
+
+    def zoom_wheel(self, event):
+        if self.line_drag is not None: return 'break'
+        old=self.zoom; new=max(.25,min(16.,old*(1.2 if getattr(event,'delta',0)>0 or getattr(event,'num',0)==4 else 1/1.2)))
+        width,height=self.canvas.winfo_width(),self.canvas.winfo_height()
+        self.pan=[event.x-width/2-(event.x-width/2-self.pan[0])*new/old,
+                  event.y-height/2-(event.y-height/2-self.pan[1])*new/old]
+        self.zoom=new;self.draw();return 'break'
+
+    def pan_start(self,event):
+        self.pan_origin=(event.x,event.y,*self.pan)
+
+    def pan_motion(self,event):
+        if not hasattr(self,'pan_origin'):return
+        x,y,px,py=self.pan_origin;self.pan=[px+event.x-x,py+event.y-y];self.draw()
+
+    def line_press(self,event):
+        if not self.editable_lines():return
+        if self.line_mode.get()=='截断线条':
+            self._line_commit(lambda:self.line_model.cut(self._point(event),7/self.mapping[0]));return
+        if self.line_mode.get()=='局部擦除':
+            self.canvas.focus_set();self.line_drag={'kind':'erase','start':self._point(event),'end':self._point(event)};return
+        super().line_press(event)
+
+    def line_motion(self,event):
+        if (self.line_drag or {}).get('kind')=='erase':
+            self.line_drag['end']=self._point(event);self.draw();return
+        super().line_motion(event)
+
+    def line_release(self,event):
+        if (self.line_drag or {}).get('kind')=='erase':
+            rect=[*self.line_drag['start'],*self._point(event)];self.cancel_line_drag()
+            self._line_commit(lambda:self.line_model.erase_box(rect));return
+        super().line_release(event)
+
+    def draw_lines(self,canvas,scale,x,y):
+        super().draw_lines(canvas,scale,x,y)
+        drag=self.line_drag or {}
+        if drag.get('kind')=='erase':
+            a,b=drag['start'],drag['end']
+            canvas.create_rectangle(x+a[0]*scale,y+a[1]*scale,x+b[0]*scale,y+b[1]*scale,outline='#c44b36',dash=(4,3))
 
     def search_library(self):
         client = self.client(); query, category = self.query.get(), self.category_filter.get()
@@ -235,8 +343,6 @@ class TrajectoryWorkspace(LineEditingUI):
         if not selected:
             return
         item = self.library_items[selected[0]]
-        for key, variable in self.fields.items():
-            variable.set('，'.join(item[key]) if key == 'tags' else item[key])
         self.status.set(f'「{item["name"]}」共 {item["path_count"]} 条轨迹；点击加入组合后可预览与编辑。')
 
     def add_material(self):
@@ -246,18 +352,11 @@ class TrajectoryWorkspace(LineEditingUI):
         item = self.library_items[selected[0]]; client = self.client()
         from .trajectory import loads
         self.run_background(lambda: client.get(item['id']),
-            lambda value: self._line_commit(lambda: self.line_model.append([loads(json_bytes(value['trajectory']))])),
+            lambda value: self.append_imagery(loads(json_bytes(value['trajectory'])), item['name']),
             '正在调用素材轨迹…')
 
-    def upload_material(self):
-        client = self.client(); data = dumps(self.export_scene())
-        fields = {key: value.get().strip() for key, value in self.fields.items()}
-        fields['tags'] = [tag.strip() for tag in fields['tags'].replace('，', ',').split(',') if tag.strip()]
-        self.run_background(lambda: client.upload(fields, '组合.trajectory.json', data),
-            lambda value: self.status.set('已上传新素材：' + value['name']), '正在上传轨迹素材…')
-
     def stage(self):
-        self.app.stage_trajectory(self.line_model.scene, self.keep_text.get())
+        self.app.stage_trajectory(self.line_model.scene)
         self.status.set('组合已生成纸面候选；在主工作台查看并采用。')
 
     def close(self):
@@ -266,7 +365,7 @@ class TrajectoryWorkspace(LineEditingUI):
         self.closed = True; self.cancel_line_drag()
         if self.poll_timer is not None:
             self.window.after_cancel(self.poll_timer)
-        self.token.set(''); self.window.destroy()
+        self.window.destroy()
 
 
 def json_bytes(value):
@@ -288,22 +387,20 @@ class TrajectoryUI:
         self.trajectory_workspace = TrajectoryWorkspace(self, scene)
         return self.trajectory_workspace
 
-    def stage_trajectory(self, scene, keep_text=False):
+    def stage_trajectory(self, scene):
         if self.generating or self.control.busy or self.control.closing:
             raise ValueError('请先结束当前操作再生成候选')
         if 'settings' in self.dirty_groups:
             raise ValueError('请先应用纸面和排版参数')
-        from .poetry import poem_text, compose
+        from .poetry import compose
         from .poetry_quality import inspect_scene
         from .poetry_machine import check_machine_quality
         from .trajectory import portable_scene, svg_bytes
         from .image_import import scene_box
         from calibration_v2.artwork import bbox
         value = portable_scene(scene)
-        raw = self.editor_text() if keep_text else ''
-        if raw.strip():
-            self.prepare_font(raw)
-        value['poem'] = poem_text(raw) if raw.strip() else ''
+        raw = ''
+        value['poem'] = ''
         work = compose(raw, value, self.control.setup, self.graphics)
         source = scene_box(value)
         target = bbox([p for s in work['strokes'] if s['phase'] == 'painting' for p in s['points']])
