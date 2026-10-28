@@ -100,7 +100,7 @@ class TrajectoryWorkspace(LineEditingUI):
         self.category_filter = tk.StringVar(self.window)
         self.fields = {key: tk.StringVar(self.window, value='未分类' if key == 'category' else '')
                        for key in ('name', 'category', 'tags', 'description')}
-        for label, variable, secret in (('服务器地址', self.url, False), ('访问令牌（仅本次窗口）', self.token, True),
+        for label, variable, secret in (('服务器地址', self.url, False), ('访问令牌（可留空，仅本次窗口）', self.token, True),
                                         ('主题关键词', self.query, False)):
             ttk.Label(parent, text=label).pack(anchor='w')
             ttk.Entry(parent, textvariable=variable, show='●' if secret else '', width=30).pack(fill='x', pady=(2, 5))
