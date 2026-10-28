@@ -52,7 +52,9 @@ class MaterialHandler(BaseHTTPRequestHandler):
     def handle_request(self):
         route = urlsplit(self.path)
         if self.command == 'GET' and route.path == '/':
-            return self.send(200, Path(__file__).with_name('material_library.html').read_bytes(), 'text/html; charset=utf-8')
+            page = Path(__file__).with_name('material_library.html').read_bytes()
+            required = b'true' if self.server.library_token else b'false'
+            return self.send(200, page.replace(b'__TOKEN_REQUIRED__', required), 'text/html; charset=utf-8')
         if not route.path.startswith('/api/'):
             return self.send(404, {'error': '接口不存在'})
         token = self.server.library_token

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-token-required="__TOKEN_REQUIRED__">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>诗词意象素材库 · CP_bot</title>
 <style>
@@ -8,7 +8,7 @@
 </style>
 <header><h1>诗词意象素材库</h1><p>把意象存成可复用的线条，为下一幅作品快速取材。</p></header>
 <main class="shell">
-<section class="connection"><div class="row"><div class="address"><label for="token">访问令牌（服务器设置了令牌时填写，仅在本页内存中使用）</label><input id="token" type="password" autocomplete="off" placeholder="本机服务未设置令牌时可留空"></div><button id="connect" class="primary">连接素材库</button></div></section>
+<section id="connection" class="connection" hidden><div class="row"><div class="address"><label for="token">访问令牌（服务器设置了令牌时填写，仅在本页内存中使用）</label><input id="token" type="password" autocomplete="off" placeholder="本机服务未设置令牌时可留空"></div><button id="connect" class="primary">连接素材库</button></div></section>
 <p id="status" class="status" role="status" aria-live="polite">连接后可分类上传、检索和下载轨迹。</p>
 <div class="workspace">
 <section><h2>检索意象</h2><form id="searchForm" class="row"><div><label for="query">关键词 / 诗词主题</label><input id="query" placeholder="如：落霞、孤鹜、山水"></div><div><label for="filterCategory">分类</label><select id="filterCategory"><option value="">全部分类</option></select></div><button type="submit">检索</button></form><p id="count" class="muted">尚未连接</p><div id="results" class="results"></div></section>
@@ -28,6 +28,7 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
+$('connection').hidden=document.documentElement.dataset.tokenRequired!=='true';
 let selected=null,previewUrl=null,items=[];
 function status(text,error=false){$('status').textContent=text;$('status').className='status'+(error?' error':'');}
 async function api(path,options={}){

@@ -252,7 +252,22 @@ class MaterialHTTPTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '令牌'):
             MaterialClient(self.base, 'wrong').search()
         with urlopen(self.base+'/') as response:
-            self.assertIn('诗词意象素材库', response.read().decode())
+            page = response.read().decode()
+            self.assertIn('诗词意象素材库', page)
+            self.assertIn('data-token-required="true"', page)
+
+    def test_public_mode_allows_upload_and_retrieval_without_a_token(self):
+        self.server.library_token = ''
+        public = MaterialClient(self.base)
+        item = public.upload({'name': '公共飞鸟', 'category': '鸟兽'}, 'bird.png', raster())
+        self.assertEqual(public.search('公共飞鸟')['total'], 1)
+        self.assertTrue(public.get(item['id'])['trajectory']['scene']['paths'])
+        with urlopen(self.base+'/') as response:
+            page = response.read().decode()
+            self.assertIn('data-token-required="false"', page)
+            self.assertNotIn('__TOKEN_REQUIRED__', page)
+        public.delete(item['id'])
+        self.assertEqual(public.search()['total'], 0)
 
     def test_malformed_uploads_and_missing_ids_return_actionable_errors(self):
         headers = {'Authorization': 'Bearer test-token', 'Content-Type': 'application/json'}
