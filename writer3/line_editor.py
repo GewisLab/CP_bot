@@ -2,11 +2,23 @@
 import copy
 import math
 
-from .poetry import validate_scene,_segment_hits_rect
+from .poetry import IMPORTED_SCENE_SCHEMA,validate_scene,flatten_path,_segment_hits_rect
 from .poetry_trace import simplify
 
 
 def points(path):return [command[-2:] for command in path['commands']]
+
+
+def display_points(path):
+    return flatten_path(path['commands'],.3)
+
+
+def validate_editable(scene):
+    # The editor may temporarily be empty; saved and executable files may not.
+    probe=copy.deepcopy(scene)
+    if probe.get('schema')==IMPORTED_SCENE_SCHEMA and probe.get('paths')==[]:
+        probe['paths']=[{'label':'empty editor','commands':[['M',0,0],['L',1,1]]}]
+    validate_scene(probe,probe.get('poem'))
 
 
 def distance_to_segment(point,a,b):
@@ -17,7 +29,7 @@ def distance_to_segment(point,a,b):
 
 class LineEditor:
     def __init__(self,scene):
-        validate_scene(scene,scene['poem'])
+        validate_editable(scene)
         self.initial=copy.deepcopy(scene);self.scene=copy.deepcopy(scene)
         self.selection=set();self.undo_stack=[];self.redo_stack=[]
 
@@ -25,7 +37,7 @@ class LineEditor:
     def edited(self):return self.scene!=self.initial
 
     def commit(self,scene,selection=None):
-        if scene['paths']:validate_scene(scene,scene['poem'])
+        validate_editable(scene)
         if scene==self.scene:
             if selection is not None:self.selection=set(selection)
             return False
@@ -48,7 +60,7 @@ class LineEditor:
     def hit(self,point,tolerance):
         best=None;distance=tolerance
         for index,path in enumerate(self.scene['paths']):
-            vertices=points(path)
+            vertices=display_points(path)
             for a,b in zip(vertices,vertices[1:]):
                 candidate=distance_to_segment(point,a,b)
                 if candidate<=distance:best=index;distance=candidate
@@ -65,25 +77,92 @@ class LineEditor:
     def select_box(self,rect,additive=False):
         x0,x1=sorted((rect[0],rect[2]));y0,y1=sorted((rect[1],rect[3]))
         found={index for index,path in enumerate(self.scene['paths']) if any(
-            _segment_hits_rect(a,b,[x0,y0,x1,y1]) for a,b in zip(points(path),points(path)[1:]))}
+            _segment_hits_rect(a,b,[x0,y0,x1,y1]) for a,b in zip(display_points(path),display_points(path)[1:]))}
         self.selection=(self.selection|found) if additive else found
         return set(self.selection)
 
     def translated(self,source,selection,dx,dy):
         result=copy.deepcopy(source)
-        cloud=[point for index in selection for point in points(source['paths'][index])]
+        cloud=[command[i:i+2] for index in selection for command in source['paths'][index]['commands']
+               for i in range(1,len(command),2)]
         if not cloud:return result
         dx=min(max(dx,-min(p[0] for p in cloud)),1000-max(p[0] for p in cloud))
         dy=min(max(dy,-min(p[1] for p in cloud)),600-max(p[1] for p in cloud))
         for index in selection:
             for command in result['paths'][index]['commands']:
-                command[1]=round(command[1]+dx,6);command[2]=round(command[2]+dy,6)
+                for i in range(1,len(command),2):
+                    command[i]=round(command[i]+dx,6);command[i+1]=round(command[i+1]+dy,6)
         return result
 
     def moved_node(self,source,node,point):
         result=copy.deepcopy(source);index,vertex=node
-        result['paths'][index]['commands'][vertex][1:]=[round(min(1000,max(0,point[0])),6),round(min(600,max(0,point[1])),6)]
+        result['paths'][index]['commands'][vertex][-2:]=[round(min(1000,max(0,point[0])),6),round(min(600,max(0,point[1])),6)]
         return result
+
+    def append(self,scenes):
+        result=copy.deepcopy(self.scene);selected=[]
+        for scene in scenes:
+            validate_scene(scene,scene['poem'])
+            if scene['schema']!=IMPORTED_SCENE_SCHEMA:raise ValueError('仅支持导入线描轨迹')
+            for path in scene['paths']:
+                selected.append(len(result['paths']));result['paths'].append(copy.deepcopy(path))
+        return self.commit(result,selected)
+
+    def selected_scene(self):
+        if not self.selection:raise ValueError('请先选择线条')
+        result=copy.deepcopy(self.scene)
+        result['paths']=[path for i,path in enumerate(result['paths']) if i in self.selection]
+        return result
+
+    def transform(self,scale=1.,degrees=0.):
+        if not self.selection:return False
+        if not math.isfinite(scale) or scale<=0 or not math.isfinite(degrees):raise ValueError('缩放与角度无效')
+        result=copy.deepcopy(self.scene)
+        cloud=[c[i:i+2] for index in self.selection for c in result['paths'][index]['commands'] for i in range(1,len(c),2)]
+        cx=(min(p[0] for p in cloud)+max(p[0] for p in cloud))/2
+        cy=(min(p[1] for p in cloud)+max(p[1] for p in cloud))/2
+        cosine=math.cos(math.radians(degrees));sine=math.sin(math.radians(degrees))
+        for index in self.selection:
+            for c in result['paths'][index]['commands']:
+                for i in range(1,len(c),2):
+                    x,y=(c[i]-cx)*scale,(c[i+1]-cy)*scale
+                    c[i],c[i+1]=round(cx+x*cosine-y*sine,6),round(cy+x*sine+y*cosine,6)
+        return self.commit(result,self.selection)
+
+    def reverse(self):
+        result=copy.deepcopy(self.scene)
+        for index in self.selection:
+            commands=result['paths'][index]['commands'];reversed_commands=[['M',*commands[-1][-2:]]]
+            for i in range(len(commands)-1,0,-1):
+                c=commands[i];end=commands[i-1][-2:]
+                reversed_commands.append(['C',*c[3:5],*c[1:3],*end] if c[0]=='C' else ['L',*end])
+            result['paths'][index]['commands']=reversed_commands
+        return self.commit(result,self.selection)
+
+    def reorder(self,direction):
+        if not self.selection:return False
+        if direction not in (-1,1):raise ValueError('顺序方向无效')
+        result=copy.deepcopy(self.scene);selection=set(self.selection)
+        indexes=range(len(result['paths'])) if direction==-1 else range(len(result['paths'])-1,-1,-1)
+        for index in indexes:
+            other=index+direction
+            if index in selection and 0<=other<len(result['paths']) and other not in selection:
+                result['paths'][index],result['paths'][other]=result['paths'][other],result['paths'][index]
+                selection.remove(index);selection.add(other)
+        return self.commit(result,selection)
+
+    def join(self):
+        if len(self.selection)<2:raise ValueError('请至少选择两条线；按笔序拼接，间隙会加入落笔连接线')
+        result=copy.deepcopy(self.scene);indexes=sorted(self.selection);commands=[]
+        for index in indexes:
+            part=result['paths'][index]['commands']
+            if not commands:commands=copy.deepcopy(part)
+            else:
+                if commands[-1][-2:]!=part[0][-2:]:commands.append(['L',*part[0][-2:]])
+                commands.extend(copy.deepcopy(part[1:]))
+        result['paths'][indexes[0]]={'label':'拼接轨迹','commands':commands}
+        result['paths']=[p for i,p in enumerate(result['paths']) if i not in self.selection or i==indexes[0]]
+        return self.commit(result,{indexes[0]})
 
     def add(self,vertices):
         clean=[]

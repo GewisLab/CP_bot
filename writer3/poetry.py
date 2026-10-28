@@ -95,8 +95,9 @@ def validate_scene(scene, text):
         if not isinstance(path['label'], str) or not 1 <= len(path['label']) <= 80:
             raise ValueError('配画笔迹名称无效')
         commands = path['commands']
-        if not isinstance(commands, list) or not 2 <= len(commands) <= 200:
-            raise ValueError('每笔须含起点和至少一个线段，最多200个命令')
+        path_limit = MAX_COMMANDS if imported else 200
+        if not isinstance(commands, list) or not 2 <= len(commands) <= path_limit:
+            raise ValueError(f'每笔须含起点和至少一个线段，最多{path_limit}个命令')
         count += len(commands)
         if count > MAX_COMMANDS:
             raise ValueError('配画过密，超过8000个命令')

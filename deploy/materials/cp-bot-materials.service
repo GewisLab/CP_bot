@@ -1,0 +1,22 @@
+[Unit]
+Description=CP_bot poetry imagery material library
+After=network.target
+
+[Service]
+Type=simple
+User=cp-bot-materials
+Group=cp-bot-materials
+WorkingDirectory=/opt/cp-bot-materials/current
+EnvironmentFile=/etc/cp-bot-materials/environment
+ExecStart=/opt/cp-bot-materials/venv/bin/python -m writer3.material_server --host 127.0.0.1 --port 8765 --data-dir /var/lib/cp-bot-materials
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cp-bot-materials
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

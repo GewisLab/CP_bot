@@ -10,4 +10,6 @@ build/
 *.pyc
 *.zip
 tmp/
+.venv/
+/素材库数据/
 /书画工作台_v1.3.8_独立版_Windows_x64.exe

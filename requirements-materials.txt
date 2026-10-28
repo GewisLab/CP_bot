@@ -1,0 +1,10 @@
+# Headless material server; no desktop packaging or serial dependencies.
+Pillow==12.3.0
+numpy==2.5.1
+scipy==1.18.1
+scikit-image==0.26.0
+lazy-loader==0.6
+imageio==2.38.1
+tifffile==2026.10.15
+networkx==3.7
+svgelements==1.9.6
