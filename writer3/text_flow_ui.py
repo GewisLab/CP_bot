@@ -8,6 +8,7 @@ from .text_flow import settings
 class TextFlowControls(ttk.Frame):
     def __init__(self,parent,apply,center,frame_apply=None):
         super().__init__(parent)
+        self.loading=False;self.timer=None;self.available=False;self.apply_change=apply
         self.orientation=tk.StringVar(self,value='竖排');self.count=tk.StringVar(self,value='0')
         self.center=tk.BooleanVar(self,value=False);self.unit=tk.StringVar(self,value='每列字数')
         self.paper_center=tk.BooleanVar(self,value=False)
@@ -35,13 +36,31 @@ class TextFlowControls(ttk.Frame):
         self.frame_y_check=ttk.Checkbutton(frame_row,text='垂直居中',variable=self.frame_center_y)
         self.frame_y_check.pack(fill='x',pady=2)
         self.apply_button=ttk.Button(self,text='应用排版',command=apply)
-        self.apply_button.pack(fill='x',pady=(8,4))
+        ttk.Label(self,text='修改后自动生效',style='Muted.TLabel').pack(fill='x',pady=6)
         self.frame_apply_button=self.apply_button
+        for variable in (self.orientation,self.count,self.center,self.paper_center,self.frame_center_x,self.frame_center_y):
+            variable.trace_add('write',self.changed)
+        self.bind('<Destroy>',self.destroyed,add='+')
+
+    def changed(self,*args):
+        if self.loading or not self.available:return
+        self.update_unit()
+        if self.timer is not None:self.after_cancel(self.timer)
+        self.timer=self.after(250,self.apply_live)
+
+    def apply_live(self):
+        self.timer=None
+        if self.available:self.apply_change()
+
+    def destroyed(self,event):
+        if event.widget is self and self.timer is not None:
+            self.after_cancel(self.timer);self.timer=None
 
     def update_unit(self):
         self.unit.set('每行字数' if self.orientation.get()=='横排' else '每列字数')
 
     def set_available(self,available):
+        self.available=available
         for widget in (self.mode_box,self.count_box,self.center_check,self.apply_button,self.paper_center_button,
                        self.frame_x_check,self.frame_y_check,self.frame_apply_button):
             widget.configure(state=('readonly' if widget is self.mode_box else 'normal') if available else 'disabled')
@@ -58,9 +77,12 @@ class TextFlowControls(ttk.Frame):
         return {'center_x':self.frame_center_x.get(),'center_y':self.frame_center_y.get()}
 
     def load(self,value=None,frame=None):
+        self.loading=True
+        if self.timer is not None:self.after_cancel(self.timer);self.timer=None
         flow=settings(value)
         self.orientation.set('横排' if flow['orientation']=='horizontal' else '竖排')
         self.count.set(str(flow['per_line']));self.center.set(flow['center']);self.update_unit()
         self.frame_center_x.set((frame or {}).get('center_x',False))
         self.frame_center_y.set((frame or {}).get('center_y',False))
         self.feedback.set('每字字格至少60×60 mm')
+        self.loading=False
