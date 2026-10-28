@@ -160,7 +160,8 @@ class LineEditor:
             else:
                 if commands[-1][-2:]!=part[0][-2:]:commands.append(['L',*part[0][-2:]])
                 commands.extend(copy.deepcopy(part[1:]))
-        result['paths'][indexes[0]]={'label':'拼接轨迹','commands':commands}
+        label=result['paths'][indexes[0]]['label']
+        result['paths'][indexes[0]]={'label':(label.split('/')[0]+'/拼接轨迹')[:80],'commands':commands}
         result['paths']=[p for i,p in enumerate(result['paths']) if i not in self.selection or i==indexes[0]]
         return self.commit(result,{indexes[0]})
 
@@ -182,3 +183,86 @@ class LineEditor:
         scene=copy.deepcopy(self.scene)
         scene['paths']=[path for index,path in enumerate(scene['paths']) if index not in self.selection]
         return self.commit(scene)
+
+    def cut(self,point,tolerance):
+        index=self.hit(point,tolerance)
+        if index is None:return False
+        path=self.scene['paths'][index];vertices=display_points(path)
+        segment=min(range(len(vertices)-1),key=lambda i:distance_to_segment(point,vertices[i],vertices[i+1]))
+        a,b=vertices[segment:segment+2];dx,dy=b[0]-a[0],b[1]-a[1]
+        t=max(0.,min(1.,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/(dx*dx+dy*dy))) if dx or dy else 0.
+        pivot=[a[0]+t*dx,a[1]+t*dy]
+        parts=[vertices[:segment+1]+[pivot],[pivot]+vertices[segment+1:]]
+        replacements=[self.polyline(path['label'],part) for part in parts if sum(math.dist(a,b) for a,b in zip(part,part[1:]))>1e-6]
+        if len(replacements)<2:return False
+        scene=copy.deepcopy(self.scene);scene['paths'][index:index+1]=replacements
+        return self.commit(scene,{index,index+1})
+
+    @staticmethod
+    def polyline(label,vertices):
+        return {'label':label,'commands':[['M',*vertices[0]],*[['L',*p] for p in vertices[1:]]]}
+
+    def erase_box(self,rect):
+        """Clip only the portion inside the eraser rectangle, retaining outside runs."""
+        x0,x1=sorted((rect[0],rect[2]));y0,y1=sorted((rect[1],rect[3]))
+        scene=copy.deepcopy(self.scene);result=[]
+        for index,path in enumerate(scene['paths']):
+            vertices=display_points(path)
+            if (self.selection and index not in self.selection) or not any(_segment_hits_rect(a,b,[x0,y0,x1,y1]) for a,b in zip(vertices,vertices[1:])):
+                result.append(path);continue
+            runs=[];run=[]
+            for a,b in zip(vertices,vertices[1:]):
+                dx,dy=b[0]-a[0],b[1]-a[1];lo,hi=0.,1.;intersects=True
+                for p,q in ((-dx,a[0]-x0),(dx,x1-a[0]),(-dy,a[1]-y0),(dy,y1-a[1])):
+                    if p==0:
+                        if q<0:intersects=False;break
+                    elif p<0:lo=max(lo,q/p)
+                    else:hi=min(hi,q/p)
+                if not intersects or lo>hi:
+                    if not run:run=[a]
+                    run.append(b);continue
+                at=lambda t:[a[0]+t*dx,a[1]+t*dy]
+                if lo>0:
+                    if not run:run=[a]
+                    run.append(at(lo))
+                if len(run)>1:runs.append(run)
+                run=[at(hi),b] if hi<1 else []
+            if len(run)>1:runs.append(run)
+            result.extend(self.polyline(path['label'],part) for part in runs if sum(math.dist(a,b) for a,b in zip(part,part[1:]))>1e-6)
+        scene['paths']=result
+        return self.commit(scene)
+
+    def consolidate(self,gap=0.,epsilon=.6):
+        if not self.selection:raise ValueError('请先选择需要整合的意象或线条')
+        if not math.isfinite(gap) or not 0<=gap<=20 or not math.isfinite(epsilon) or not 0<=epsilon<=4:
+            raise ValueError('接点距离须为0–20，简化精度须为0–4')
+        scene=copy.deepcopy(self.scene);pending=[copy.deepcopy(scene['paths'][i]) for i in sorted(self.selection)];merged=[]
+        def flip(path):
+            commands=path['commands'];rev=[['M',*commands[-1][-2:]]]
+            for j in range(len(commands)-1,0,-1):
+                c=commands[j];end=commands[j-1][-2:]
+                rev.append(['C',*c[3:5],*c[1:3],*end] if c[0]=='C' else ['L',*end])
+            path['commands']=rev
+        while pending:
+            path=pending.pop(0)
+            while pending:
+                choices=[]
+                for i,other in enumerate(pending):
+                    choices.extend((math.dist(path['commands'][end][-2:],other['commands'][side][-2:]),i,end,side)
+                                   for end in (-1,0) for side in (0,-1))
+                distance,i,end,side=min(choices)
+                if distance>gap:break
+                if end==0:flip(path)
+                other=pending.pop(i)
+                if side==-1:flip(other)
+                if distance>1e-6:path['commands'].append(['L',*other['commands'][0][-2:]])
+                path['commands'].extend(other['commands'][1:])
+            if epsilon>0:path=self.polyline(path['label'],simplify(display_points(path),epsilon))
+            merged.append(path)
+        first=min(self.selection);output=[];selected=set()
+        for i,path in enumerate(scene['paths']):
+            if i==first:
+                selected.update(range(len(output),len(output)+len(merged)));output.extend(merged)
+            if i not in self.selection:output.append(path)
+        scene['paths']=output
+        return self.commit(scene,selected)

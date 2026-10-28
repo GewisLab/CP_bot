@@ -62,7 +62,7 @@ def build_shell(app):
     for label, value in [('创作排版', 'create'), ('机器书写', 'machine')]:
         ttk.Radiobutton(nav, text=label, variable=app.workspace, value=value, style='Nav.TRadiobutton').pack(side='left', padx=2)
     settings_menu = tk.Menu(root, tearoff=False)
-    for label, tab in [('模型服务…', 'model'), ('纸面与速度…', 'layout'), ('字体提按…', 'brush'), ('自动补墨…', 'ink'), ('设备轴向…', 'z')]:
+    for label, tab in [('模型与服务…', 'model'), ('纸面与速度…', 'layout'), ('字体提按…', 'brush'), ('自动补墨…', 'ink'), ('设备轴向…', 'z')]:
         settings_menu.add_command(label=label, command=lambda tab=tab: app.guard(lambda: app.open_settings(tab)))
     button = ttk.Menubutton(actions, text='设置', menu=settings_menu, width=5); button.pack(side='right')
     tools = tk.Menu(root, tearoff=False)
@@ -251,7 +251,6 @@ def build_creation(app):
     app.ai_status_label.pack(fill='x', pady=6)
     app.cancel_button = ttk.Button(routes, text='取消生成', command=app.cancel_generation)
     app.import_image_button = ttk.Button(panel, text='导入图片 / SVG / GAP…', command=lambda: app.guard(app.import_image))
-    app.import_image_button.pack(fill='x', pady=(0, 8))
     app.trajectory_button = ttk.Button(panel, text='素材与轨迹组合…', command=lambda: app.guard(app.open_trajectory_workspace))
     app.trajectory_button.pack(fill='x', pady=(0, 8))
     app.revision_toggle=ttk.Button(panel,text='修改配画 ▸',command=app.toggle_revision)

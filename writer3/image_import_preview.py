@@ -15,7 +15,7 @@ from .line_editor_ui import LineEditingUI
 
 
 class LiveImagePreview(LineEditingUI):
-    def __init__(self,window,parent,path,variables,get_options,on_ready,initial_scene=None):
+    def __init__(self,window,parent,path,variables,get_options,on_ready,initial_scene=None,confirmation_hint=None):
         self.window=window;self.path=Path(path);self.get_options=get_options;self.on_ready=on_ready
         self.closed=False;self.ready=False;self.revision=0;self.displayed_revision=0
         self.result=None;self.images={};self.error='';self.timer=None;self.poll_timer=None
@@ -45,7 +45,7 @@ class LiveImagePreview(LineEditingUI):
         self.build_line_editor(editor_bar)
         self.status_label=ttk.Label(parent,textvariable=self.status,wraplength=660,foreground='#607267')
         self.status_label.pack(fill='x',pady=(10,3))
-        ttk.Label(parent,text='调整参数后自动更新；确认后生成纸面候选，再决定是否采用。',
+        ttk.Label(parent,text=confirmation_hint or '调整参数后自动更新；确认后生成纸面候选，再决定是否采用。',
                   wraplength=660).pack(fill='x',pady=(3,5))
         self.traces=[(variable,variable.trace_add('write',self.changed)) for variable in variables]
         window.bind('<Destroy>',lambda event:self.close() if event.widget==window else None,add='+')

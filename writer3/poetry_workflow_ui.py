@@ -44,7 +44,6 @@ def build_controls(app,creative):
     app.candidate_button=ttk.Button(creative,text='查看候选 / 采用…',command=lambda:app.guard(app.show_candidate))
     app.candidate_button.pack(fill='x',pady=(5,0));app.candidate_button.state(['disabled'])
     app.import_image_button=ttk.Button(creative,text='导入图片 / SVG / GAP…',command=lambda:app.guard(app.import_image))
-    app.import_image_button.pack(fill='x',pady=(5,0))
 
 
 def build_role_settings(app,panel):

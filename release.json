@@ -1,7 +1,7 @@
 {
   "app_name": "书画工作台",
   "app_version": "1.4.0",
-  "build_id": "v1.4.0-20261028-public-library-trajectory-workspace",
+  "build_id": "v1.4.0-20261028-trajectory-workspace-ux",
   "base_version": "5.5.3",
   "generation_pipeline": "poetry-xieyi-machine/5.5.3",
   "text_generation_strategy": "poetry-text/4.2-compatible/1",

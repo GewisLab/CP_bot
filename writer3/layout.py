@@ -58,7 +58,7 @@ def open_settings(app, tab='model'):
     book = app.settings_tabs = ttk.Notebook(window)
     book.pack(fill='both', expand=True, padx=12, pady=(12, 0))
     app.settings_pages = {}
-    for key, label in [('model', '模型服务'), ('layout', '纸面与速度'), ('z', '设备轴向'), ('ink','自动补墨'),('brush','字体提按')]:
+    for key, label in [('model', '模型与服务'), ('layout', '纸面与速度'), ('z', '设备轴向'), ('ink','自动补墨'),('brush','字体提按')]:
         page = ttk.Frame(book)
         book.add(page, text=label)
         app.settings_pages[key] = page
@@ -110,6 +110,8 @@ def open_settings(app, tab='model'):
     app.custom_provider_button.pack(anchor='w')
     from .poetry_workflow_ui import build_role_settings
     build_role_settings(app,model)
+    from .material_settings import build_library_settings
+    build_library_settings(app,model)
 
     outer, layout, _ = scroll_panel(app.settings_pages['layout'], 620)
     outer.pack(fill='both', expand=True)
