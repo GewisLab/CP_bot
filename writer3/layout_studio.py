@@ -58,7 +58,7 @@ def build_shell(app):
     nav=app.header_nav=ttk.Frame(top);nav.grid(row=0,column=0,sticky='w')
     actions=app.header_actions=ttk.Frame(top);actions.grid(row=0,column=1,sticky='e')
     ttk.Label(nav, text='书画工作台', style='Title.TLabel').pack(side='left')
-    ttk.Label(nav, text='v1.4.1', style='Muted.TLabel').pack(side='left', padx=(8, 22))
+    ttk.Label(nav, text='v1.4.4', style='Muted.TLabel').pack(side='left', padx=(8, 22))
     for label, value in [('创作排版', 'create'), ('机器书写', 'machine')]:
         ttk.Radiobutton(nav, text=label, variable=app.workspace, value=value, style='Nav.TRadiobutton').pack(side='left', padx=2)
     settings_menu = tk.Menu(root, tearoff=False)
@@ -182,12 +182,12 @@ def build_shell(app):
     app.fixed_origin_button=app.button(move,'采用当前位置为机器左上角',app.finish_positioning,fill='x',pady=5)
     app.button(move,'应用点动参数',app.apply_jog,fill='x',pady=3)
     heights = section(machine, '03  笔高与试写')
-    for label, variable in [('抬笔 mm', app.up), ('落笔 mm', app.down)]:
+    for label, variable in [('抬笔 mm', app.up), ('写字落笔 mm', app.down), ('画画落笔 mm', app.paint)]:
         app.entry(heights, label, variable)
     app.apply_heights_button = app.button(heights, '应用笔高', app.apply_heights, fill='x', pady=5)
     row = ttk.Frame(heights); row.pack(fill='x')
     app.up_button = app.button(row, '抬笔', lambda: app.run('up'), side='left', fill='x', expand=True)
-    app.down_button = app.button(row, '落笔', lambda: app.run('down'), side='left', fill='x', expand=True, padx=(5, 0))
+    app.down_button = app.button(row, '落笔（写字）', lambda: app.run('down'), side='left', fill='x', expand=True, padx=(5, 0))
     row = ttk.Frame(heights); row.pack(fill='x', pady=5)
     app.button(row, '浅 0.05', lambda: app.trim(-.05), side='left', fill='x', expand=True)
     app.button(row, '深 0.05', lambda: app.trim(.05), side='left', fill='x', expand=True, padx=(5, 0))
@@ -219,7 +219,7 @@ def build_shell(app):
     row = ttk.Frame(footer); row.pack(fill='x', pady=(6, 0))
     app.status_label = ttk.Label(row, textvariable=app.status, wraplength=900, style='Muted.TLabel')
     app.status_label.pack(side='left', fill='x', expand=True)
-    ttk.Label(row, textvariable=app.dirty_note, foreground='#9d552a').pack(side='right', padx=8)
+    ttk.Label(row, textvariable=app.dirty_note, foreground='#9d552a',wraplength=420,justify='right').pack(side='right', padx=8)
 
 
 def build_creation(app):

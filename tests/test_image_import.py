@@ -125,12 +125,14 @@ class ImageImportTests(unittest.TestCase):
         self.assertEqual(moved['strokes'],restored['strokes'])
         self.assertEqual(paths_for(restored,self.setup,self.font),[s['points'] for s in moved['strokes']])
 
-    def test_import_with_lettering_still_enforces_sixty_mm(self):
+    def test_import_with_lettering_reports_small_cells_without_rejecting_them(self):
         w,_=self.convert_svg('<circle cx="60" cy="60" r="40"/>','春江水暖鸭先知')
         self.assertEqual(len(w['glyphs']),7);self.assertTrue(assessment(w)['passed'])
         bad=copy.deepcopy(w);bad['glyphs'][0]['cell_bounds']=[0,0,59,60]
-        with self.assertRaises(LetteringSizeError):validate(bad,self.setup)
+        self.assertEqual(validate(bad,self.setup)['characters'][0]['width_mm'],59.)
         bad['drawing_only']=True
+        self.assertEqual(validate(bad,self.setup)['basis'],'occupied_character_cell')
+        bad['glyphs'][0]['cell_bounds']=[0,0,0,60]
         with self.assertRaises(LetteringSizeError):validate(bad,self.setup)
 
     def test_original_bytes_hash_and_all_assets_survive_resave(self):

@@ -1,12 +1,12 @@
 {
   "app_name": "书画工作台",
-  "app_version": "1.4.1",
-  "build_id": "v1.4.1-20261028-tested-workspace-live-text",
+  "app_version": "1.4.4",
+  "build_id": "v1.4.4-20261101-split-heights-pending-refill",
   "base_version": "5.5.3",
   "generation_pipeline": "poetry-xieyi-machine/5.5.3",
   "text_generation_strategy": "poetry-text/4.2-compatible/1",
   "moxing_generation_strategy": "moxing-ai/2.0.0",
   "verification_dir": "验收记录",
   "release_dir": "发布",
-  "exe_name": "书画工作台_v1.4.1.exe"
+  "exe_name": "书画工作台_v1.4.4.exe"
 }

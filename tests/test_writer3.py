@@ -140,12 +140,11 @@ class WorkbenchTests(unittest.TestCase):
         finally:
             if thread.is_alive():link.stop_program();thread.join(2)
 
-    def test_full_staged_sequence_executes_and_ends_raised_at_last_stroke(self):
+    def test_full_staged_sequence_executes_and_returns_raised_to_origin(self):
         wire,link,s=self.connect();work=json.loads((ROOT/'writer_data/artwork.json').read_text(encoding='utf-8'))
         strokes=strokes_for(work,'test',s);program=build_program(s,link.snapshot(),link.generation,strokes)
         result=link.stream(program,s.reference())
-        self.assertTrue(result['completed']);self.assertEqual(tuple(wire.xyz),(60,-30,-4))
-        # Initial origin is (10,-20); final diagnostic square ends at paper(50,10).
+        self.assertTrue(result['completed']);self.assertEqual(tuple(wire.xyz),(10,-20,-4))
         self.assertGreater(len(program['checkpoints']),10)
 
     def test_dry_run_never_lowers_and_locate_targets_first_ink_point(self):

@@ -454,7 +454,8 @@ class StudioUI:
             try:
                 work = editor.draft or self.displayed_work()
                 self.preview_map = editor.render(work)
-                self.preview_info.set(f'候选 · {work["paper_mm"][0]:g} × {work["paper_mm"][1]:g} mm · 尚未采用')
+                from .lettering_size import size_caption
+                self.preview_info.set('候选 · '+size_caption(work,self.control.setup)+' · 尚未采用')
                 if editor.glyph_mode:
                     self.glyph_controls.update_metrics(work, editor.selected_glyph)
             except (ValueError, OSError) as exc:
@@ -471,10 +472,8 @@ class StudioUI:
             live=self.execution
             self.preview_info.set(f'{live["status"]} · 已完成 {live["completed"]}/{len(live["data"]["paths"])} 笔 · 红圈为回读笔位')
         elif self.work.get('schema') == SCHEMA:
-            from .lettering_size import assessment
-            mm=assessment(self.work)['min_actual_mm']
-            size=f' · 最小字格 {mm[0]:g} × {mm[1]:g} mm' if mm else ' · 纯画作'
-            self.preview_info.set(f'纸面 {self.control.setup.area_width:g} × {self.control.setup.area_height:g} mm{size} · {len(self.work["strokes"])} 笔')
+            from .lettering_size import size_caption
+            self.preview_info.set(f'纸面 {self.control.setup.area_width:g} × {self.control.setup.area_height:g} mm · '+size_caption(self.work,self.control.setup)+f' · {len(self.work["strokes"])} 笔')
 
     def paint_execution_preview(self):
         super().paint_execution_preview()
@@ -597,7 +596,14 @@ class StudioUI:
         elif machine:
             self.start_button.pack(side='right', padx=6)
         located={'origin','up','down'}.issubset(self.control.setup.confirmed) and self.z_reference.confirmed
-        self.start_button.state(['!disabled'] if idle and connected and located and not self.dirty and self.work.get('schema') == SCHEMA else ['disabled'])
+        enabled=idle and connected and located and self.work.get('schema') == SCHEMA and not self.generating
+        self.start_button.state(['!disabled'] if enabled else ['disabled'])
+        if not enabled:
+            reason=('请先连接设备' if not connected else '等待设备动作完成' if not idle else
+                    '等待配画生成完成' if self.generating else '请先生成或导入作品' if self.work.get('schema') != SCHEMA else
+                    'Z基准未就绪，请重新连接初始化' if not self.z_reference.confirmed else
+                    '请应用笔高并设置纸面左上角')
+            self.dirty_note.set('暂不能书写：'+reason)
         self.connect_button.configure(text='重新连接' if connected else '连接并初始化')
         self.disconnect_button.state(['!disabled'] if idle and connected else ['disabled'])
         self.connection_badge.set('● 已连接' if connected else '○ 未连接')
@@ -619,8 +625,8 @@ class StudioUI:
             button.state(['!disabled'] if not self.generating and not self.control.closing else ['disabled'])
 
     def show_help(self):
-        window = tk.Toplevel(self.root); window.title('使用说明 · v1.4.1'); window.geometry('640x560')
+        window = tk.Toplevel(self.root); window.title('使用说明 · v1.4.4'); window.geometry('640x560')
         text = tk.Text(window, wrap='word', font=('Microsoft YaHei UI', 11), padx=22, pady=20, relief='flat')
         text.pack(fill='both', expand=True)
-        text.insert('1.0', '创作排版\n输入正文、选择字体和生成方案，点击生成配画。结果进入候选；查看后点击采用候选。可在主画布拖动框体移动、拖动右下角缩放，点击文字或配画展开属性。每字字格至少60×60 mm。修改配画针对当前显示的版本。\n\n机器书写\n连接时会释放全部电机，等待自然落底后抬笔；机器须能自由落底，软件没有触底传感器。连接前手动移至机器左上角；连接时自动采用该点，纸面向右偏移110 mm，无需逐点标定。设置笔高并应用。使用试写与预演核对后开始书写。高度为距机械底部的毫米数，数值越小笔越深。\n\n按需功能\n字体提按默认关闭，开启后设置并保存低、中、高三档高度。自动补墨默认关闭，开启后仅设置刮墨高度、刮墨速度和蓄墨停留秒。起点向右40 mm、终点向右80 mm、纸面向右110 mm；取墨高度固定0 mm、间隔500 mm。两项关闭时不要求对应配置。\n\n执行与保存\n应用参数只保存，不移动机器。暂停保留任务，继续恢复；停止 / Esc 清空运动队列，重新连接前手动回到机器左上角，初始化后自动采用固定布局。运行时显示启动时固定的轨迹。\n\nCtrl+1 创作排版，Ctrl+2 机器书写。模型服务和设备高级参数在右上角设置，串口日志及旧版设置导入在高级工具。独立工作记录与v1.2.8分开保存。')
+        text.insert('1.0', '创作排版\n输入正文、选择字体和生成方案，点击生成配画。结果进入候选；查看后点击采用候选。可在主画布拖动框体移动、拖动右下角缩放，点击文字或配画展开属性。字体大小可自由调整，预览显示文字框与逐字毫米尺寸，文字超出纸面也可添加和书写。修改配画针对当前显示的版本。\n\n机器书写\n连接时会释放全部电机，等待自然落底后抬笔；机器须能自由落底，软件没有触底传感器。连接前手动移至机器左上角；连接时自动采用该点，纸面向右偏移110 mm，无需逐点标定。分别设置写字落笔、画画落笔及共同的抬笔高度，再应用。使用试写与预演核对后开始书写。高度为距机械底部的毫米数，数值越小笔越深。\n\n按需功能\n字体提按默认关闭，开启后设置并保存低、中、高三档高度。自动补墨默认关闭，开启后设置刮墨高度、速度、蓄墨停留秒和刮墨次数（默认2次，每次往返一轮）。起点向右35 mm、终点向右80 mm、纸面向右110 mm；取墨高度固定0 mm；补墨间隔默认500 mm，可自行修改并保存。两项关闭时不要求对应配置。\n\n执行与保存\n应用参数只保存，不移动机器。暂停保留任务，继续恢复；停止 / Esc 清空运动队列，重新连接前手动回到机器左上角，初始化后自动采用固定布局。刮墨结束时在刮墨起点抬笔，再前往下一笔。整份书写正常完成后自动抬笔，返回连接时的机器左上角（取墨点）。运行时显示启动时固定的轨迹。\n\nCtrl+1 创作排版，Ctrl+2 机器书写。模型服务和设备高级参数在右上角设置，串口日志及旧版设置导入在高级工具。独立工作记录与v1.2.8分开保存。')
         text.configure(state='disabled')

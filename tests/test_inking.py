@@ -44,13 +44,13 @@ class InkTests(unittest.TestCase):
                 result.append((index,previous,list(current),line))
         return result
 
-    def test_full_cycle_holds_y_lifts_between_regions_and_returns_after_two_scrape_round_trips(self):
+    def test_full_cycle_holds_y_lifts_between_regions_and_finishes_at_scrape_start(self):
         for xs in (1,-1):
             for zs in (1,-1):
                 with self.subTest(xs=xs,zs=zs):
                     wire,link,s,z=self.fixture(xs,zs)
                     p=self.plan(link,s,z);moves=self.positions(p,link.snapshot()['xyz'])
-                    self.assertEqual(p['end'],(0.,0.,s.up_z));self.assertEqual(p['ink']['cycles'],1)
+                    self.assertEqual(p['end'],(-30*xs,0.,s.up_z));self.assertEqual(p['ink']['cycles'],1)
                     self.assertTrue(all(a[1]==b[1]==0 for _,a,b,_ in moves))
                     low_horizontal=[(a,b) for _,a,b,_ in moves if a[0]!=b[0] and b[2]!=s.up_z]
                     scrape_z=z.coordinate_from_bottom(1.2)
@@ -62,7 +62,7 @@ class InkTests(unittest.TestCase):
                     self.assertIn('G4P1.000',p['lines'])
                     labels=[c['label'] for c in p['checkpoints']]
                     self.assertFalse(any('回正' in label or '轻蹭' in label for label in labels))
-                    self.assertLess(labels.index('刮墨：两轮往返完成，已抬笔'),labels.index('蘸墨：已返回出发位置'))
+                    self.assertEqual(labels[-1],'刮墨：2次往返完成，已在起点抬笔')
                     self.assertEqual(p['ink']['events'][0]['scrape_round_trips'],2)
                     self.assertEqual(p['ink']['events'][0]['edge_round_trips'],0)
                     self.assertIsNone(p['ink']['events'][0]['edge_z'])
@@ -248,7 +248,8 @@ class InkTests(unittest.TestCase):
         wire,link,s,z=self.fixture();s=poetry_setup(s)
         scene=json.loads((ROOT/'examples/poetry/春江水暖_融合.scene.json').read_text(encoding='utf-8'))
         work=compose(scene['poem'],scene,s,ROOT/'data/graphics.txt')
-        state=link.snapshot();direct=build_program(s,state,link.generation,paths_for(work,s,ROOT/'data/graphics.txt'),'write',z)
+        state=link.snapshot();direct=build_program(s,state,link.generation,paths_for(work,s,ROOT/'data/graphics.txt'),'write',z,
+                                                 [{'phase':p['phase']} for p in work['strokes']])
         cache=ROOT/'output/ink_tests';cache.mkdir(parents=True,exist_ok=True)
         before=list(wire.tx)
         with tempfile.TemporaryDirectory(dir=cache) as folder:

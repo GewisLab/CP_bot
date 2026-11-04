@@ -20,7 +20,7 @@ def settings(value=None):
 
 
 def reflow(base,setup,value):
-    from .lettering_size import MIN_CELL_MM,LetteringSizeError,cell_bounds
+    from .lettering_size import cell_bounds
     flow=settings(value)
     if flow==DEFAULT:return base
     groups={}
@@ -48,16 +48,11 @@ def reflow(base,setup,value):
     rows=math.ceil(n/count) if horizontal else count
     columns=count if horizontal else math.ceil(n/count)
     width=columns*cw+(columns-1)*gap;height=rows*ch+(rows-1)*gap
-    minimum=MIN_CELL_MM/min(cw,ch)
-    if min(1.,aw/(columns*cw),ah/(rows*ch))<minimum-1e-9:
-        raise LetteringSizeError(f'当前排列为{columns}列×{rows}行，每字至少60×60 mm，至少需要{columns*cw*minimum:g}×{rows*ch*minimum:g} mm；当前可用{aw:g}×{ah:g} mm。请减少每行/列字数或调整排列，不能缩小字格')
-    fit=max(minimum,min(1.,aw/width,ah/height))
-    gx=min(gap,max(0.,(aw/fit-columns*cw)/(columns-1))) if columns>1 else gap
-    gy=min(gap,max(0.,(ah/fit-rows*ch)/(rows-1))) if rows>1 else gap
-    px,py=cw+gx,ch+gy
-    width=columns*cw+(columns-1)*gx;height=rows*ch+(rows-1)*gy
-    left=min(max(pad,(old[0]+old[2]-width*fit)/2),setup.area_width-pad-width*fit)
-    top=min(max(pad,old[1]),setup.area_height-pad-height*fit)
+    fit=1.
+    left=max(pad,(old[0]+old[2]-width)/2)
+    top=max(pad,old[1])
+    if width<=aw:left=min(left,setup.area_width-pad-width)
+    if height<=ah:top=min(top,setup.area_height-pad-height)
     centers={}
     for i in range(n):
         if horizontal:
@@ -83,20 +78,8 @@ def reflow(base,setup,value):
 
 
 def arrange(base,setup,previous,value):
-    from .manual_layout import apply_layout,prepare_layout,layout_state
-    from .lettering_size import cells_box,minimum_scale,LetteringSizeError
+    from .manual_layout import apply_layout,layout_state
     state=layout_state(previous);state['text_flow']=settings(value)
-    flowed,reference=prepare_layout(base,setup,state)
-    box=cells_box(flowed)
-    w,h=box[2]-box[0],box[3]-box[1];data=state['text']
-    maximum=min(setup.area_width/w if w else float('inf'),setup.area_height/h if h else float('inf'))
-    minimum=minimum_scale(flowed)
-    if maximum<minimum-1e-9:raise LetteringSizeError('当前纸面放不下每字60×60 mm的排列，请减少每行/列字数')
-    data['scale']=min(max(data['scale'],minimum),maximum)
-    x=min(max(0.,reference[0]+data['offset_mm'][0]+(box[0]-reference[0])*data['scale']),max(0.,setup.area_width-w*data['scale']))
-    y=min(max(0.,reference[1]+data['offset_mm'][1]+(box[1]-reference[1])*data['scale']),max(0.,setup.area_height-h*data['scale']))
-    data['offset_mm']=[x-reference[0]-(box[0]-reference[0])*data['scale'],
-                       y-reference[1]-(box[1]-reference[1])*data['scale']]
     return apply_layout(base,setup,state)
 
 

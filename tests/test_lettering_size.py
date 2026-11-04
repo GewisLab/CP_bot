@@ -29,72 +29,88 @@ class LetteringSizeTests(unittest.TestCase):
         self.assertEqual(work['text_frame_fit'],1.)
         self.assertGreaterEqual(min(assessment(work)['min_actual_mm']),60.)
 
-    def test_drag_cannot_shrink_below_60_in_either_orientation(self):
+    def test_drag_can_shrink_below_60_in_either_orientation(self):
         for orientation in ('horizontal','vertical'):
             work=arrange(self.base,self.setup,None,{'orientation':orientation,'per_line':3,'center':True})
-            state=drag_state(self.base,work['manual_layout'],'text','resize',(-10000,-10000),self.setup)
+            box=frame_bounds(work,'text');delta=(-(box[2]-box[0])*.75,-(box[3]-box[1])*.75)
+            state=drag_state(self.base,work['manual_layout'],'text','resize',delta,self.setup)
             result=apply_layout(self.base,self.setup,state)
             self.assertTrue(assessment(result)['passed'])
-            self.assertAlmostEqual(min(assessment(result)['min_actual_mm']),60.,places=5)
+            self.assertAlmostEqual(min(assessment(result)['min_actual_mm']),17.5,places=5)
 
-    def test_four_characters_fit_by_reducing_gap_not_font_below_minimum(self):
+    def test_explicit_row_preserves_chosen_size_even_when_it_exceeds_paper(self):
         work=arrange(self.base,self.setup,None,{'orientation':'horizontal','per_line':4,'center':False})
-        self.assertAlmostEqual(min(assessment(work)['min_actual_mm']),60.,places=5)
-        frame=frame_bounds(work,'text');self.assertLessEqual(frame[2]-frame[0],260.+1e-5)
+        self.assertAlmostEqual(min(assessment(work)['min_actual_mm']),70.,places=5)
+        self.assertTrue(assessment(work)['outside_paper'])
 
-    def test_impossible_row_preserves_source_and_reports_required_space(self):
+    def test_oversized_row_preserves_source_and_every_character(self):
         before=copy.deepcopy(self.base)
-        with self.assertRaisesRegex(LetteringSizeError,'420×60'):
-            arrange(self.base,self.setup,None,{'orientation':'horizontal','per_line':7,'center':True})
+        work=arrange(self.base,self.setup,None,{'orientation':'horizontal','per_line':7,'center':True})
+        self.assertEqual(len(work['glyphs']),7);self.assertTrue(assessment(work)['outside_paper'])
+        self.assertEqual(paths_for(work,self.setup,self.font),[s['points'] for s in work['strokes']])
         self.assertEqual(self.base,before)
 
-    def test_imported_direct_scale_cannot_bypass_minimum(self):
+    def test_imported_direct_scale_keeps_user_selected_size(self):
         state=layout_state();state['text']['scale']=.1
-        with self.assertRaisesRegex(LetteringSizeError,'60×60'):compose(self.text,self.scene,self.setup,self.font,state)
+        work=compose(self.text,self.scene,self.setup,self.font,state)
+        self.assertEqual(assessment(work)['min_actual_mm'],[7.,7.])
 
-    def test_paths_and_export_reject_tampered_undersized_cells(self):
+    def test_nonpositive_cells_are_rejected_but_thin_positive_cells_are_reported(self):
         work=copy.deepcopy(self.base)
-        box=work['glyphs'][0]['cell_bounds'];box[2]=box[0]+59.9
+        box=work['glyphs'][0]['cell_bounds'];box[2]=box[0]
         with self.assertRaises(LetteringSizeError):paths_for(work,self.setup,self.font)
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(LetteringSizeError):save_bundle(work,folder,{})
 
-    def test_legacy_tiny_scale_recovers_valid_cells_and_preserves_painting(self):
+    def test_legacy_tiny_scale_is_restored_exactly_and_preserves_painting(self):
         state=layout_state();state['text']['scale']=.2
         state['painting']['offset_mm']=[-10,-10]
         work=compose_saved(self.text,self.scene,self.setup,self.font,state)
-        self.assertTrue(work['lettering_size']['passed']);self.assertIn('layout_recovery',work)
+        self.assertTrue(work['lettering_size']['passed']);self.assertNotIn('layout_recovery',work)
         self.assertEqual(work['manual_layout']['painting'],state['painting'])
-        self.assertEqual(work['layout_recovery']['previous_manual_layout'],state)
+        self.assertEqual(work['manual_layout'],state)
+        self.assertEqual(assessment(work)['min_actual_mm'],[14.,14.])
 
-    def test_legacy_impossible_row_is_explicitly_recovered_to_automatic(self):
+    def test_legacy_oversized_row_keeps_saved_flow(self):
         state=layout_state();state['text_flow']={'orientation':'horizontal','per_line':7,'center':True}
         work=compose_saved(self.text,self.scene,self.setup,self.font,state)
         self.assertTrue(work['lettering_size']['passed'])
-        self.assertIn('自动竖排',work['layout_recovery']['message'])
+        self.assertEqual(work['manual_layout']['text_flow'],state['text_flow'])
+        self.assertTrue(work['lettering_size']['outside_paper'])
 
     def test_export_reports_every_character_cell_and_reimports_exactly(self):
-        state=drag_state(self.base,None,'text','resize',(-10000,-10000),self.setup)
+        state=layout_state();state['text']={'scale':.25,'offset_mm':[-400.,500.]}
         work=apply_layout(self.base,self.setup,state)
         with tempfile.TemporaryDirectory() as folder:
             report=save_bundle(work,folder,{})
             self.assertTrue(report['lettering_size']['passed'])
             self.assertEqual(len(report['lettering_size']['characters']),7)
+            self.assertTrue(report['lettering_size']['outside_paper'])
+            self.assertEqual(report['lettering_size']['min_actual_mm'],[17.5,17.5])
             saved=json.loads((Path(folder)/'手动布局.json').read_text('utf-8'))
             restored=compose(self.text,self.scene,self.setup,self.font,saved)
             self.assertEqual(work['strokes'],restored['strokes'])
 
     def test_single_stroke_character_keeps_full_cell_without_deforming_shape(self):
         scene=convert_scene(fixture(),'一');work=compose('一',scene,self.setup,self.font)
-        state=drag_state(work,None,'text','resize',(-10000,-10000),self.setup)
+        state=layout_state();state['text']['scale']=.1
         resized=apply_layout(work,self.setup,state)
-        self.assertGreaterEqual(min(assessment(resized)['min_actual_mm']),60.)
+        self.assertEqual(assessment(resized)['min_actual_mm'],[7.,7.])
         self.assertEqual([len(s['points']) for s in work['strokes']],[len(s['points']) for s in resized['strokes']])
 
-    def test_equal_area_thin_cell_fails_both_side_length_requirement(self):
+    def test_thin_positive_cell_has_no_side_length_requirement(self):
         work=copy.deepcopy(self.base);b=work['glyphs'][-1]['cell_bounds']
         work['glyphs'][-1]['cell_bounds']=[b[0],b[1],b[0]+120.,b[1]+30.]
-        with self.assertRaisesRegex(LetteringSizeError,'第7字'):validate(work)
+        report=validate(work);self.assertTrue(report['passed'])
+        self.assertEqual(report['characters'][-1]['height_mm'],30.)
+
+    def test_initial_composition_accepts_small_and_oversized_font_sizes(self):
+        for size in (5.,30.,800.):
+            setup=poetry_setup(char_size=size)
+            work=compose(self.text,self.scene,setup,self.font)
+            self.assertEqual(assessment(work)['min_actual_mm'],[size,size])
+            self.assertEqual(len(work['glyphs']),7)
+            self.assertEqual(paths_for(work,setup,self.font),[s['points'] for s in work['strokes']])
 
 
 if __name__=='__main__':unittest.main()

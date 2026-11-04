@@ -53,13 +53,12 @@ class ManualLayoutTests(unittest.TestCase):
             self.assertGreaterEqual(box[0],0);self.assertGreaterEqual(box[1],0)
             self.assertLessEqual(box[2],self.setup.area_width);self.assertLessEqual(box[3],self.setup.area_height)
 
-    def test_huge_resize_clamps_and_negative_resize_stays_positive(self):
+    def test_huge_text_resize_can_exceed_paper_and_negative_resize_stays_positive(self):
         for delta in ((-10000,-10000),(10000,10000)):
             state=drag_state(self.base,None,'text','resize',delta,self.setup)
             self.assertGreater(state['text']['scale'],0)
             result=apply_layout(self.base,self.setup,state);box=group_bounds(result,'text')
-            self.assertLessEqual(box[2],self.setup.area_width)
-            self.assertLessEqual(box[3],self.setup.area_height)
+            if delta[0]>0:self.assertTrue(result['lettering_size']['outside_paper'])
 
     def test_repeated_drags_use_one_baseline_without_compound_drift(self):
         state=drag_state(self.base,None,'painting','move',(-10,-10),self.setup)
@@ -111,7 +110,7 @@ class ManualLayoutTests(unittest.TestCase):
                 for a,b,c,d in zip(before['points'],before['points'][1:],after['points'],after['points'][1:]):
                     if math.dist(a,b):ratios.append(math.dist(c,d)/math.dist(a,b))
         self.assertTrue(all(abs(r-state['text']['scale'])<1e-4 for r in ratios))
-        self.assertGreaterEqual(min(result['lettering_size']['min_actual_mm']),60.)
+        self.assertLess(min(result['lettering_size']['min_actual_mm']),60.)
 
     def test_single_horizontal_glyph_can_move_and_resize(self):
         work=copy.deepcopy(self.base)
@@ -123,7 +122,7 @@ class ManualLayoutTests(unittest.TestCase):
         self.assertGreater(state['text']['scale'],0)
         ys=[p[1] for s in result['strokes'] if s['phase']=='text' for p in s['points']]
         self.assertLess(max(ys)-min(ys),1e-5)
-        self.assertGreaterEqual(min(result['lettering_size']['min_actual_mm']),60.)
+        self.assertGreater(min(result['lettering_size']['min_actual_mm']),0.)
 
     def test_gfont_duplicate_vertices_and_source_stroke_order_survive_transform(self):
         source=[[(0,0),(10,10),(10,10),(80,20)],[(40,-20),(40,80)]]
