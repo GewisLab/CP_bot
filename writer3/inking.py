@@ -1,4 +1,4 @@
-"""Ink controls for the fixed 35 + 45 + 30 mm layout."""
+"""Ink controls for the fixed 30 + 50 + 30 mm layout."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ class InkControls:
         )
         ttk.Label(
             panel,
-            text="连接前将机器手动移至左上角。以该位置为取墨点，向右 35 mm 为刮墨起点，向右 80 mm 为刮墨终点，向右 110 mm 为纸面左上角。连接时自动采用，无需逐点标定。",
+            text="连接前将机器手动移至左上角。以该位置为取墨点，向右 30 mm 为刮墨起点，向右 80 mm 为刮墨终点，向右 110 mm 为纸面左上角。连接时自动采用，无需逐点标定。",
             wraplength=560,
         ).pack(fill="x", pady=5)
         self.ink_input_widgets = []

@@ -1,7 +1,7 @@
 {
   "app_name": "书画工作台",
   "app_version": "1.4.4",
-  "build_id": "v1.4.4-20261101-split-heights-pending-refill",
+  "build_id": "v1.4.4-20261108-scrape-start-30mm",
   "base_version": "5.5.3",
   "generation_pipeline": "poetry-xieyi-machine/5.5.3",
   "text_generation_strategy": "poetry-text/4.2-compatible/1",

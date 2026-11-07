@@ -229,7 +229,7 @@ class Workbench(InkControls, ExecutionPreview):
         s = self.control.setup
         xy = "未设置" if s.origin is None else "%.3f / %.3f" % tuple(s.origin)
         ready = "固定偏移已就绪" if "origin" in s.confirmed else "连接时采用当前左上角"
-        self.setup_summary.set(f"纸面左上角：{xy}\n{ready}\n刮墨 +35 / +80 mm · 纸面 +110 mm")
+        self.setup_summary.set(f"纸面左上角：{xy}\n{ready}\n刮墨 +30 / +80 mm · 纸面 +110 mm")
         self.sync_z_status()
         self.sync_ink_status()
 
@@ -556,7 +556,7 @@ class Workbench(InkControls, ExecutionPreview):
                     )
                 if name == "connect":
                     self.status.set(
-                        "固定布局已就绪：刮墨起点 +35 mm，终点 +80 mm，纸面左上角 +110 mm。"
+                        "固定布局已就绪：刮墨起点 +30 mm，终点 +80 mm，纸面左上角 +110 mm。"
                     )
                 elif name == "jog":
                     self.status.set("移动完成。笔高可输入修改，或使用浅 / 深微调。")

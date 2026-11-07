@@ -93,12 +93,12 @@ class Setup:
     paint_z: float | None = None
 
     def configure_fixed_ink(self, z_reference=None):
-        """Derive the fixed 35 + 45 + 30 mm layout from the paper origin."""
+        """Derive the fixed 30 + 50 + 30 mm layout from the paper origin."""
         if not self.fixed_ink_layout:
             return
         if self.origin is not None:
             self.ink.ink_x = round(self.origin[0] - 110 * self.x_sign, 3)
-            self.ink.scrape_start_x = round(self.origin[0] - 75 * self.x_sign, 3)
+            self.ink.scrape_start_x = round(self.origin[0] - 80 * self.x_sign, 3)
             self.ink.scrape_end_x = round(self.origin[0] - 30 * self.x_sign, 3)
         if z_reference is not None and z_reference.confirmed:
             self.ink.ink_z = z_reference.coordinate_from_bottom(0)

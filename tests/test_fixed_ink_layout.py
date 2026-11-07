@@ -45,7 +45,7 @@ class FixedInkLayoutTests(unittest.TestCase):
                 self.assertEqual(c.setup.origin,[-23.75+110*sign,90.125])
                 ink=c.setup.ink
                 self.assertEqual((ink.ink_x,ink.scrape_start_x,ink.scrape_end_x),
-                                 (-23.75,-23.75+35*sign,-23.75+80*sign))
+                                 (-23.75,-23.75+30*sign,-23.75+80*sign))
                 moves=[line for line in wire.tx if line.startswith((b'G1 ',b'$J'))]
                 self.assertTrue(moves)
                 self.assertFalse(any(b'X' in line or b'Y' in line for line in moves))
@@ -56,14 +56,14 @@ class FixedInkLayoutTests(unittest.TestCase):
         s.ink.ink_z=999;s.ink.redip_mm=10;s.confirmed.discard('ink')
         for action in ('ink','ink_dry'):
             program=self.plan(c,action)
-            self.assertEqual(program['end'],(11.25,90.125,s.up_z))
+            self.assertEqual(program['end'],(6.25,90.125,s.up_z))
             self.assertEqual(program['ink']['settings']['redip_mm'],10)
             self.assertEqual(program['ink']['settings']['ink_z'],c.z_reference.coordinate(0))
             labels={point['label']:point['xyz'] for point in program['checkpoints']}
             self.assertEqual(labels['蘸墨：已定位蓄墨点'][:2],[-23.75,90.125])
-            self.assertEqual(labels['刮墨：已定位沟槽起点'][0],11.25)
+            self.assertEqual(labels['刮墨：已定位沟槽起点'][0],6.25)
             self.assertEqual(labels['刮墨：第1轮去程完成'][0],56.25)
-            self.assertEqual(labels['刮墨：第2轮回程完成'][0],11.25)
+            self.assertEqual(labels['刮墨：第2轮回程完成'][0],6.25)
             self.assertTrue(all(point['xyz'][1]==90.125 for point in program['checkpoints']))
             self.assertFalse(any(' Y' in line for line in program['lines']))
 
@@ -121,7 +121,7 @@ class FixedInkLayoutTests(unittest.TestCase):
                 self.assertEqual(Setup.load(c.setup_file).ink.scrape_round_trips,count)
                 for action in ('ink','ink_dry'):
                     program=self.plan(c,action)
-                    self.assertEqual(program['end'],(-23.75+35*sign,90.125,c.setup.up_z))
+                    self.assertEqual(program['end'],(-23.75+30*sign,90.125,c.setup.up_z))
                     self.assertEqual(program['ink']['events'][0]['scrape_round_trips'],count)
                     legs=[p for p in program['checkpoints'] if '程完成' in p['label']]
                     self.assertEqual(len(legs),count*2)

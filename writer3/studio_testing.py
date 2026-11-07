@@ -345,7 +345,7 @@ def self_test(report_path, resources):
             app.ink_enabled.set(False);app.toggle_ink_settings();app.apply_ink()
             pump(lambda:not app.control.busy and not app.dirty_groups.intersection({'ink'}))
             app.close_settings();pump()
-            check('saved refill interval and scrape settings; fixed 35/80/110mm layout; preview, dip and export scrape selected count and end raised at scrape start')
+            check('saved refill interval and scrape settings; fixed 30/80/110mm layout; preview, dip and export scrape selected count and end raised at scrape start')
             app.brush_enabled.set(True);app.toggle_brush_settings()
             try:
                 app.run('write')

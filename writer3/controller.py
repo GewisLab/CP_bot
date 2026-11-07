@@ -184,7 +184,7 @@ class Controller:
             self.link.stream(program, self.setup.reference())
             if self.init_cancel.is_set():
                 raise Cancelled("Z 初始化已停止，请重新连接")
-            self.emit("notice", "固定布局已就绪：刮墨 +35/+80 mm，纸面 +110 mm")
+            self.emit("notice", "固定布局已就绪：刮墨 +30/+80 mm，纸面 +110 mm")
             return self.link.snapshot()
 
         self.submit("connect", operation)

@@ -169,7 +169,7 @@ def self_test(report_path, resources):
             assert Setup.load(app.control.setup_file).ink.redip_mm == 200
             assert "200 mm" in app.ink_status.get()
             capture_window(
-                app.settings_window, target.parent / "自定义补墨间隔与35毫米刮墨起点.png"
+                app.settings_window, target.parent / "自定义补墨间隔与30毫米刮墨起点.png"
             )
             app.close_settings()
             pump()
@@ -177,10 +177,10 @@ def self_test(report_path, resources):
             pump(lambda: not app.control.busy and app.state.get("ready"))
             assert app.control.setup.ink.redip_mm == 200
             ink = app.control.setup.ink
-            assert abs((ink.scrape_start_x - ink.ink_x) * app.control.setup.x_sign - 35) < 0.001
+            assert abs((ink.scrape_start_x - ink.ink_x) * app.control.setup.x_sign - 30) < 0.001
             assert abs((ink.scrape_end_x - ink.ink_x) * app.control.setup.x_sign - 80) < 0.001
             checks.append(
-                "custom 200mm refill interval and 35/80mm scrape positions survive apply and reconnect"
+                "custom 200mm refill interval and 30/80mm scrape positions survive apply and reconnect"
             )
 
             scene["poem"] = ""
