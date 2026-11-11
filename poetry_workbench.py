@@ -31,13 +31,14 @@ def main():
     parser.add_argument('--layout-test',help='预览拖拽布局验收报告路径；不联网、不连接机器')
     parser.add_argument('--text-flow-test',help='横竖排与居中验收报告路径；不联网、不连接机器')
     parser.add_argument('--frame-align-test',help='字体框内居中验收报告路径；不联网、不连接机器')
-    parser.add_argument('--lettering-size-test',help='字框重排与60mm下限验收；不联网、不连接机器')
+    parser.add_argument('--lettering-size-test',help='自由字号、文字越纸及尺寸显示验收；不联网、不连接机器')
     parser.add_argument('--glyph-edit-test',help='逐字移动与缩放验收；不联网、不连接机器')
     parser.add_argument('--image-import-test',help='图像导入转换界面验收；不联网、不连接机器')
     parser.add_argument('--gap-import-test',help='GAP 实际画稿导入界面验收；不联网、不连接机器')
     parser.add_argument('--raster-import-test',help='常见图片、识别阈值与去杂点界面验收；不联网、不连接机器')
     parser.add_argument('--editing-test',help='线条编辑、长按多选删除和字体实时替换界面验收；不联网、不连接机器')
     parser.add_argument('--trajectory-test',help='素材库与轨迹组合界面验收；仅临时本机HTTP服务，不连接机器')
+    parser.add_argument('--release-test',help='独立笔高、参数状态和自定义补墨间隔验收；仅使用模拟串口')
     parser.add_argument('--import-image',help='本地 PNG/JPG/BMP/WebP/GIF/TIFF/SVG/GAP 转线描；--poem 可选')
     parser.add_argument('--import-mode',choices=('centerline','edges'),default='centerline')
     parser.add_argument('--import-threshold',type=int,default=180)
@@ -49,7 +50,10 @@ def main():
     parser.add_argument('--revise-scene',help='基于已有AI构图JSON联网修改')
     parser.add_argument('--instruction',help='配画修改要求，正文保持不变')
     args=parser.parse_args()
-    if args.version:print('1.4.1');return
+    if args.version:print('1.4.4');return
+    if args.release_test:
+        from writer3.v144_testing import self_test
+        self_test(args.release_test,ROOT);return
     if args.trajectory_test:
         from writer3.trajectory_testing import self_test
         self_test(args.trajectory_test,ROOT);return

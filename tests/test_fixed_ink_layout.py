@@ -45,7 +45,7 @@ class FixedInkLayoutTests(unittest.TestCase):
                 self.assertEqual(c.setup.origin,[-23.75+110*sign,90.125])
                 ink=c.setup.ink
                 self.assertEqual((ink.ink_x,ink.scrape_start_x,ink.scrape_end_x),
-                                 (-23.75,-23.75+40*sign,-23.75+80*sign))
+                                 (-23.75,-23.75+30*sign,-23.75+80*sign))
                 moves=[line for line in wire.tx if line.startswith((b'G1 ',b'$J'))]
                 self.assertTrue(moves)
                 self.assertFalse(any(b'X' in line or b'Y' in line for line in moves))
@@ -56,23 +56,23 @@ class FixedInkLayoutTests(unittest.TestCase):
         s.ink.ink_z=999;s.ink.redip_mm=10;s.confirmed.discard('ink')
         for action in ('ink','ink_dry'):
             program=self.plan(c,action)
-            self.assertEqual(program['end'],tuple(wire.xyz))
-            self.assertEqual(program['ink']['settings']['redip_mm'],500)
+            self.assertEqual(program['end'],(6.25,90.125,s.up_z))
+            self.assertEqual(program['ink']['settings']['redip_mm'],10)
             self.assertEqual(program['ink']['settings']['ink_z'],c.z_reference.coordinate(0))
             labels={point['label']:point['xyz'] for point in program['checkpoints']}
             self.assertEqual(labels['蘸墨：已定位蓄墨点'][:2],[-23.75,90.125])
-            self.assertEqual(labels['刮墨：已定位沟槽起点'][0],16.25)
+            self.assertEqual(labels['刮墨：已定位沟槽起点'][0],6.25)
             self.assertEqual(labels['刮墨：第1轮去程完成'][0],56.25)
-            self.assertEqual(labels['刮墨：第2轮回程完成'][0],16.25)
+            self.assertEqual(labels['刮墨：第2轮回程完成'][0],6.25)
             self.assertTrue(all(point['xyz'][1]==90.125 for point in program['checkpoints']))
             self.assertFalse(any(' Y' in line for line in program['lines']))
 
-    def test_automatic_redip_uses_fixed_500_mm_between_strokes(self):
+    def test_automatic_redip_uses_saved_custom_interval_between_strokes(self):
         _,c=self.controller();c.setup.ink.enabled=True;c.setup.ink.scrape_height_mm=.5
         c.setup.ink.redip_mm=10
         paths=[[[0,0],[250,0]],[[0,1],[250,1]],[[0,2],[1,2]]]
         program=self.plan(c,'write',paths)
-        self.assertEqual([e['before_stroke'] for e in program['ink']['events']],[1,3])
+        self.assertEqual([e['before_stroke'] for e in program['ink']['events']],[1,2,3])
 
     def test_remaining_parameters_and_live_z_reference_are_still_checked(self):
         _,c=self.controller();c.setup.ink.scrape_height_mm=.5
@@ -97,7 +97,7 @@ class FixedInkLayoutTests(unittest.TestCase):
         self.assertTrue(c.setup.fixed_ink_layout)
         self.assertEqual(c.setup.origin,[86.25,90.125])
         self.assertEqual((c.setup.ink.scrape_height_mm,c.setup.ink.scrape_feed,c.setup.ink.dwell_seconds),(.8,234,2.5))
-        self.assertEqual(c.setup.ink.redip_mm,500)
+        self.assertEqual(c.setup.ink.redip_mm,765)
 
     def test_export_and_direct_program_share_fixed_ink_positions(self):
         wire,c=self.controller();c.setup.ink.enabled=True;c.setup.ink.scrape_height_mm=.5
@@ -112,6 +112,61 @@ class FixedInkLayoutTests(unittest.TestCase):
             self.assertEqual(exported['ink'],expected['ink'])
             self.assertTrue((Path(folder)/'书画.gcode').is_file())
         self.assertEqual(wire.tx,before)
+
+    def test_selected_scrape_count_finishes_raised_at_start_and_is_persisted(self):
+        for sign in (1,-1):
+            wire,c=self.controller(sign);c.setup.ink.scrape_height_mm=.5
+            for count in (1,3,5):
+                c.setup.ink.scrape_round_trips=count;c.save_setup()
+                self.assertEqual(Setup.load(c.setup_file).ink.scrape_round_trips,count)
+                for action in ('ink','ink_dry'):
+                    program=self.plan(c,action)
+                    self.assertEqual(program['end'],(-23.75+30*sign,90.125,c.setup.up_z))
+                    self.assertEqual(program['ink']['events'][0]['scrape_round_trips'],count)
+                    legs=[p for p in program['checkpoints'] if '程完成' in p['label']]
+                    self.assertEqual(len(legs),count*2)
+                    self.assertEqual(legs[-1]['xyz'][0],c.setup.ink.scrape_start_x)
+                    result=c.link.stream(program,c.setup.reference())
+                    self.assertTrue(result['completed']);self.assertEqual(tuple(wire.xyz),program['end'])
+
+    def test_scrape_count_rejects_nonpositive_and_noninteger_values(self):
+        _,c=self.controller();c.setup.ink.scrape_height_mm=.5
+        for value in (0,-1,1.5,True,float('inf'),'3'):
+            c.setup.ink.scrape_round_trips=value
+            with self.subTest(value=value),self.assertRaisesRegex(ValueError,'刮墨次数'):self.plan(c)
+
+    def test_writing_lifts_at_scrape_start_and_returns_to_connection_corner_after_last_stroke(self):
+        for sign in (1,-1):
+            for y_sign in (1,-1):
+                wire,c=self.controller(sign);s=c.setup;s.y_sign=y_sign
+                s.ink.enabled=True;s.ink.scrape_height_mm=.5;s.ink.scrape_round_trips=3
+                paths=[[[15,30],[100,40]],[[20,50],[60,80]]]
+                program=self.plan(c,'write',paths)
+                checkpoints=program['checkpoints']
+                lift=next(i for i,p in enumerate(checkpoints) if '已在起点抬笔' in p['label'])
+                self.assertEqual(checkpoints[lift]['xyz'],[s.ink.scrape_start_x,90.125,s.up_z])
+                self.assertEqual(checkpoints[lift+1]['label'],'第1笔起点已定位')
+                self.assertEqual(checkpoints[-2]['label'],'书写完成：已抬笔，允许返回机器原点')
+                self.assertEqual(checkpoints[-1]['xyz'],[-23.75,90.125,s.up_z])
+                result=c.link.stream(program,s.reference())
+                self.assertTrue(result['completed']);self.assertEqual(tuple(wire.xyz),program['end'])
+                self.assertEqual(program['end'],(-23.75,90.125,s.up_z))
+                self.assertFalse(any('Z' in line and ('X' in line or 'Y' in line) for line in program['lines']))
+
+    def test_small_and_off_paper_text_can_export_and_execute_without_changing_paths(self):
+        wire,c=self.controller();s=c.setup;font=ROOT/'data/graphics.txt'
+        scene,_=convert_file(ROOT/'examples/poetry/GAP导入样例.gap','春',s,font)
+        scene['paths']=scene['paths'][:1]
+        from writer3.manual_layout import layout_state
+        for scale,offset in ((.1,[-500.,600.]),(8.,[0.,0.])):
+            state=layout_state();state['text']={'scale':scale,'offset_mm':offset}
+            work=compose('春',scene,s,font,state)
+            self.assertTrue(work['lettering_size']['outside_paper'])
+            with tempfile.TemporaryDirectory() as folder:
+                exported=export_machine_bundle(work,s,c.link.snapshot(),c.link.generation,font,folder,c.z_reference)
+            self.assertEqual(exported['preview']['paths'],[p['points'] for p in work['strokes']])
+            result=c.link.stream(exported,s.reference())
+            self.assertTrue(result['completed']);self.assertEqual(tuple(wire.xyz),(-23.75,90.125,s.up_z))
 
 
 if __name__=='__main__':unittest.main()

@@ -26,7 +26,7 @@ class TextFlowControls(ttk.Frame):
         buttons=ttk.Frame(self);buttons.pack(fill='x',pady=(0,4))
         self.paper_center_button=ttk.Checkbutton(self,text='整组文字在纸面水平居中',variable=self.paper_center)
         self.paper_center_button.pack(fill='x',pady=2)
-        self.feedback=tk.StringVar(self,value='每字字格至少60×60 mm')
+        self.feedback=tk.StringVar(self,value='字体大小可自由调整；预览显示实际毫米尺寸')
         ttk.Label(self,textvariable=self.feedback,wraplength=232,style='Muted.TLabel').pack(fill='x',pady=5)
         frame_row=ttk.Frame(self);frame_row.pack(fill='x',pady=(0,4))
         ttk.Label(frame_row,text='字体在框内对齐',style='Muted.TLabel').pack(anchor='w',pady=4)
@@ -84,5 +84,5 @@ class TextFlowControls(ttk.Frame):
         self.count.set(str(flow['per_line']));self.center.set(flow['center']);self.update_unit()
         self.frame_center_x.set((frame or {}).get('center_x',False))
         self.frame_center_y.set((frame or {}).get('center_y',False))
-        self.feedback.set('每字字格至少60×60 mm')
+        self.feedback.set('字体大小可自由调整；预览显示实际毫米尺寸')
         self.loading=False

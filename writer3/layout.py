@@ -47,7 +47,7 @@ def open_settings(app, tab='model'):
         app.settings_window.lift()
         return
     window = app.settings_window = tk.Toplevel(app.root)
-    window.title('设置 · 书画工作台 v1.4.1')
+    window.title('设置 · 书画工作台 v1.4.4')
     window.geometry('720x650')
     window.minsize(630, 500)
     window.bind('<Escape>', lambda e: app.stop())
@@ -156,7 +156,7 @@ def open_settings(app, tab='model'):
     ttk.Checkbutton(brushpanel,text='启用字体提按',variable=app.brush_enabled,command=lambda:app.guard(app.toggle_brush_settings)).pack(anchor='w',pady=10)
     app.brush_settings_body=ttk.Frame(brushpanel)
     build_brush_panel(app,app.brush_settings_body)
-    ttk.Label(brushpanel,text='关闭时按主界面落笔高度恒高书写。',style='Muted.TLabel').pack(anchor='w',pady=8)
+    ttk.Label(brushpanel,text='关闭时文字使用“写字落笔高度”；配画始终使用“画画落笔高度”。',style='Muted.TLabel').pack(anchor='w',pady=8)
     app.refresh_optional_settings()
     window.protocol('WM_DELETE_WINDOW', app.close_settings)
     book.select(app.settings_pages[tab])

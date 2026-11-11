@@ -41,7 +41,7 @@ class LegacyPoetryWorkbench(TrajectoryUI,ImageImportUI,ManualLayoutUI,VersionFea
         self.control.z_reference=self.z_reference
         self.control.run_guard=self.check_z_run
         self.control.reference_invalidated=self.z_reference.invalidate
-        root.title('书画工作台 · v1.4.1 · 创作与书写')
+        root.title('书画工作台 · v1.4.4 · 创作与书写')
         # Migrate the layout only. Keep the user's physical origin, pen heights,
         # axis directions and tested feeds exactly as recorded.
         if had_saved_setup:
@@ -118,7 +118,7 @@ class LegacyPoetryWorkbench(TrajectoryUI,ImageImportUI,ManualLayoutUI,VersionFea
         if self.work.get('schema')==SCHEMA and kind!='test':
             self.reflow_current()
             return paths_for(self.work,self.control.setup,self.work.get('glyph_source',self.graphics),single=kind=='single',painting_only=self.kind.get()=='仅画图')
-        if kind!='test':raise ValueError('请先生成或导入带有逐字字格尺寸的书画，确认每字至少60×60 mm后再执行')
+        if kind!='test':raise ValueError('请先生成或导入书画，查看字体尺寸后再执行')
         return strokes_for(self.work,kind,self.control.setup)
 
     def run(self,action):
@@ -138,7 +138,7 @@ class LegacyPoetryWorkbench(TrajectoryUI,ImageImportUI,ManualLayoutUI,VersionFea
         self.provider_box.configure(state='readonly' if creative else 'disabled')
         self.poem_input.configure(state='normal' if creative else 'disabled')
         self.revision_input.configure(state='normal' if creative else 'disabled')
-        self.dirty_note.set('有参数待应用' if self.dirty else '')
+        self.dirty_note.set(self.pending_note())
         self.sync_z_status()
         self.sync_ink_status()
 

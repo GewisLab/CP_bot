@@ -113,7 +113,7 @@ def self_test(report_path, resources):
             app.ink_enabled.set(True); app.toggle_ink_settings()
             assert app.ink_settings_body.winfo_manager()
             assert not any(key.startswith('edge_') for key in app.ink_vars)
-            assert set(app.ink_vars)=={'scrape_height_mm','scrape_feed','dwell_seconds'}
+            assert set(app.ink_vars)=={'redip_mm','scrape_height_mm','scrape_feed','dwell_seconds','scrape_round_trips'}
             app.open_settings('ink'); pump()
             capture_window(app.settings_window,target.parent/'自动补墨_无边缘蹭墨.png')
             app.ink_enabled.set(False); app.toggle_ink_settings()
@@ -170,10 +170,19 @@ def self_test(report_path, resources):
             screenshot('排版属性_逐字调整')
             app.undo_revision(); pump(); assert app.work['strokes'] == arranged['strokes']
             controls.orientation.set('横排'); controls.count.set('7'); controls.apply_button.invoke(); pump()
-            assert app.work['strokes'] == arranged['strokes']
-            assert '60' in app.status.get()
+            assert len(app.work['glyphs'])==7 and assessment(app.work)['outside_paper']
+            assert '超出纸面' in app.preview_info.get()
+            assert app.paths()==[s['points'] for s in app.work['strokes']]
+            screenshot('字体越纸_保留尺寸与完整预览')
+            from .manual_layout import frame_bounds
+            b=frame_bounds(app.work,'text')
+            drag('text','resize',dx=-(b[2]-b[0])*.75,dy=-(b[3]-b[1])*.75)
+            assert 0<min(assessment(app.work)['min_actual_mm'])<60
+            assert '最小字格' in app.preview_info.get()
+            screenshot('字体缩小_显示实际毫米尺寸')
+            app.undo_revision();pump()
             controls.count.set('3'); controls.apply_button.invoke(); pump()
-            check('one apply handles orientation and alignment; real glyph drag, undo, 60mm rejection')
+            check('orientation, alignment, glyph drag and undo; text extends off paper and shrinks below 60mm with dimensions visible')
             app.close_properties()
 
             # Image pipeline receives only local fixtures, including visual review.
@@ -314,30 +323,39 @@ def self_test(report_path, resources):
             app.open_settings('ink'); pump()
             app.ink_enabled.set(True); app.toggle_ink_settings()
             for key,value in {'scrape_height_mm':.5,'scrape_feed':120,
-                              'dwell_seconds':.01}.items():app.ink_vars[key].set(str(value))
-            before=list(wire.tx);app.apply_ink()
-            pump(lambda:not app.control.busy and 'ink' in app.control.setup.confirmed)
+                              'dwell_seconds':.01,'scrape_round_trips':3}.items():app.ink_vars[key].set(str(value))
+            before=list(wire.tx)
+            app.ink_vars['scrape_round_trips'].set('1.5');app.guard(app.apply_ink);pump()
+            assert '刮墨次数' in app.status.get() and wire.tx==before
+            app.ink_vars['scrape_round_trips'].set('3');app.apply_ink()
+            pump(lambda:not app.control.busy and 'ink' in app.control.setup.confirmed and 'ink' not in app.dirty_groups)
             assert wire.tx==before
             for action in ('ink_dry','ink'):
                 app.control.last_result=None;app.run(action)
                 pump(lambda:not app.control.busy and app.control.last_result is not None)
                 assert app.control.last_result['completed']
                 event=app.control.last_program['ink']['events'][0]
-                assert event['scrape_round_trips']==2 and event['edge_round_trips']==0 and event['edge_z'] is None
+                assert event['scrape_round_trips']==3 and event['edge_round_trips']==0 and event['edge_z'] is None
+                assert app.control.last_program['end'][0]==app.control.setup.ink.scrape_start_x
                 assert not any('回正' in c['label'] or '轻蹭' in c['label'] for c in app.control.last_program['checkpoints'])
+            capture_window(app.settings_window,target.parent/'自动补墨_次数与固定位置.png')
             ink_export=export_machine_bundle(app.work,app.control.setup,app.control.link.snapshot(),app.control.link.generation,
                                             app.graphics,target.parent/'无边缘蹭墨_机器导出',app.z_reference)
             assert ink_export['ink']['cycles']>0 and all(e['edge_round_trips']==0 for e in ink_export['ink']['events'])
             app.ink_enabled.set(False);app.toggle_ink_settings();app.apply_ink()
             pump(lambda:not app.control.busy and not app.dirty_groups.intersection({'ink'}))
             app.close_settings();pump()
-            check('three ink settings; fixed 40/80/110mm layout auto-anchors without XY motion; preview, dip and export scrape twice')
+            check('saved refill interval and scrape settings; fixed 30/80/110mm layout; preview, dip and export scrape selected count and end raised at scrape start')
             app.brush_enabled.set(True);app.toggle_brush_settings()
             try:
                 app.run('write')
                 raise AssertionError('Missing brush heights were accepted')
             except ValueError:
                 pass
+            app.kind.set('首字试写');app.control.last_result=None;app.run('dry')
+            pump(lambda:not app.control.busy and app.control.last_result is not None)
+            assert app.control.last_result['completed'] and not app.control.last_program['brush']['used']
+            app.kind.set('完整书画')
             app.open_settings('brush');pump()
             assert set(app.brush_height_vars)=={'low_height','middle_height','high_height'}
             for key,value in {'low_height':.15,'middle_height':.2,'high_height':.25}.items():
@@ -353,6 +371,8 @@ def self_test(report_path, resources):
             app.control.last_result=None;app.run('write')
             pump(lambda:not app.control.busy and app.control.last_result is not None,60)
             assert app.control.last_result['completed'] and app.control.last_program['brush']['used']
+            s=app.control.setup
+            assert app.control.last_program['end']==(s.origin[0]-110*s.x_sign,s.origin[1],s.up_z)
             assert app.control.last_program['brush']['execution']=='separate_z_then_xy'
             assert any(c['phase']=='pressure' for c in app.control.last_program['checkpoints'])
             assert not any('Z' in line and ('X' in line or 'Y' in line) for line in app.control.last_program['lines'])
@@ -415,6 +435,7 @@ def self_test(report_path, resources):
             assert (app.control.setup.area_width,app.control.setup.area_height)==(450,700)
             assert not app.control.setup.confirmed
             assert (app.brush_profile.low_height,app.brush_profile.middle_height,app.brush_profile.high_height)==(.15,.2,.25)
+            assert app.control.setup.ink.scrape_round_trips==3
             check('restart restores exact work geometry while machine confirmations remain unset')
             app.close();pump(lambda:app.control.closed)
             # Fresh roots create all fonts at the requested DPI, avoiding cached

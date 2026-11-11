@@ -40,17 +40,18 @@ class GlyphAdjustmentTests(unittest.TestCase):
         work=apply_layout(self.base,self.setup,state)
         before=self.base['glyphs'][1]['cell_bounds'];after=work['glyphs'][1]['cell_bounds']
         for a,b in zip(before[:2],after[:2]):self.assertAlmostEqual(a,b)
-        self.assertAlmostEqual(after[2]-after[0],60.);self.assertAlmostEqual(after[3]-after[1],60.)
+        self.assertGreater(after[2]-after[0],0.);self.assertLess(after[2]-after[0],60.)
+        self.assertAlmostEqual(after[2]-after[0],after[3]-after[1])
         self.assertEqual(glyph_strokes(work,0),glyph_strokes(self.base,0))
         self.assertEqual(glyph_strokes(work,2),glyph_strokes(self.base,2))
 
-    def test_global_group_scale_is_included_in_the_per_glyph_minimum(self):
+    def test_global_and_per_glyph_scales_can_both_shrink_below_60(self):
         state=drag_state(self.base,None,'text','resize',(-10000,-10000),self.setup)
         state=drag(self.base,state,1,'resize',(-10000,-10000),self.setup)
         work=apply_layout(self.base,self.setup,state)
         self.assertTrue(assessment(work)['passed'])
         row=assessment(work)['characters'][1]
-        self.assertAlmostEqual(min(row['width_mm'],row['height_mm']),60.)
+        self.assertLess(min(row['width_mm'],row['height_mm']),60.)
 
     def test_glyph_drag_delta_is_in_paper_mm_after_group_scaling(self):
         state=drag_state(self.base,None,'text','resize',(-10000,-10000),self.setup)
@@ -61,12 +62,12 @@ class GlyphAdjustmentTests(unittest.TestCase):
         self.assertAlmostEqual(b[0]-a[0],-10);self.assertAlmostEqual(b[1]-a[1],15)
         self.assertEqual(glyph_strokes(before,0),glyph_strokes(after,0))
 
-    def test_glyph_motion_and_enlargement_stop_at_paper_bounds(self):
+    def test_glyph_motion_and_enlargement_can_extend_beyond_paper(self):
         state=drag(self.base,None,1,'move',(-10000,-10000),self.setup)
         state=drag(self.base,state,1,'resize',(10000,10000),self.setup)
         work=apply_layout(self.base,self.setup,state);b=work['glyphs'][1]['cell_bounds']
-        self.assertGreaterEqual(b[0],0);self.assertGreaterEqual(b[1],0)
-        self.assertLessEqual(b[2],self.setup.area_width+1e-5);self.assertLessEqual(b[3],self.setup.area_height+1e-5)
+        self.assertLess(b[0],0);self.assertLess(b[1],0)
+        self.assertTrue(work['lettering_size']['outside_paper'])
         validate(work,self.setup)
 
     def test_moving_one_glyph_outside_original_group_does_not_shift_other_glyphs(self):
@@ -124,7 +125,7 @@ class GlyphAdjustmentTests(unittest.TestCase):
         self.assertAlmostEqual(box[0],new[0]);self.assertAlmostEqual(box[1],new[1])
         self.assertTrue(assessment(after)['passed'])
 
-    def test_reset_at_small_group_scale_still_enforces_each_character_minimum(self):
+    def test_reset_at_small_group_scale_keeps_group_size(self):
         state=layout_state();state['text']['scale']=.5
         state['glyph_edits']={str(i):{'offset_mm':[0,0],'scale':2.} for i in range(3)}
         before=apply_layout(self.base,self.setup,state)
@@ -132,12 +133,14 @@ class GlyphAdjustmentTests(unittest.TestCase):
         self.assertTrue(assessment(work)['passed'])
         self.assertEqual(glyph_strokes(before,0),glyph_strokes(work,0))
         self.assertEqual(glyph_strokes(before,2),glyph_strokes(work,2))
+        self.assertEqual(assessment(work)['characters'][1]['width_mm'],35.)
 
-    def test_invalid_indices_and_undersized_import_cannot_bypass_constraints(self):
+    def test_invalid_indices_are_rejected_and_small_imported_scales_are_allowed(self):
         for edits in ({'x':{}},{'01':{}},{'64':{}},{'1':{'scale':float('nan')}}):
             with self.assertRaises(ValueError):layout_state({'schema':'poetry-manual-layout/1','glyph_edits':edits})
         state=layout_state();state['glyph_edits']={'1':{'offset_mm':[0,0],'scale':.1}}
-        with self.assertRaises(LetteringSizeError):apply_layout(self.base,self.setup,state)
+        work=apply_layout(self.base,self.setup,state)
+        self.assertEqual(assessment(work)['characters'][1]['width_mm'],7.)
         state['glyph_edits']={'8':{'offset_mm':[0,0],'scale':1}}
         with self.assertRaises(ValueError):apply_layout(self.base,self.setup,state)
 

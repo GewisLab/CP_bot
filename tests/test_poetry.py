@@ -54,16 +54,18 @@ class PoetryTests(unittest.TestCase):
         self.assertEqual(work['title'],'云随雁影过千峰')
         self.assertEqual(len(work['glyphs']),7)
 
-    def test_fit_bounds_separation_top_margin_and_minimum_glyph_size(self):
+    def test_default_separation_top_margin_and_free_glyph_size(self):
         work=compose(self.scenes[0]['poem'],self.scenes[0],Setup(top_margin=10),GRAPHICS)
         for index in range(7):
             b=bbox([p for s in work['strokes'] if s.get('char_index')==index for p in s['points']])
-            self.assertGreaterEqual(min(b[2]-b[0],b[3]-b[1]),59.998)
+            self.assertAlmostEqual(max(b[2]-b[0],b[3]-b[1]),70.,delta=.002)
         text_bottom=max(p[1] for s in work['strokes'] if s['phase']=='text' for p in s['points'])
         art_top=min(p[1] for s in work['strokes'] if s['phase']=='painting' for p in s['points'])
         self.assertGreater(art_top,text_bottom+10)
-        for setup in (Setup(area_width=100,area_height=100),Setup(char_size=50),Setup(top_margin=550)):
-            with self.assertRaises(ValueError):compose(self.scenes[0]['poem'],self.scenes[0],setup,GRAPHICS)
+        for setup in (Setup(area_width=100,area_height=100),Setup(char_size=50)):
+            result=compose(self.scenes[0]['poem'],self.scenes[0],setup,GRAPHICS)
+            self.assertEqual(len(result['glyphs']),7)
+        with self.assertRaises(ValueError):compose(self.scenes[0]['poem'],self.scenes[0],Setup(top_margin=550),GRAPHICS)
         new=paths_for(work,Setup(top_margin=30),GRAPHICS)
         self.assertNotEqual(new,[s['points'] for s in work['strokes']])
 

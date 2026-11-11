@@ -65,8 +65,9 @@ class TextFlowTests(unittest.TestCase):
     def test_one_and_large_explicit_counts_are_honored(self):
         p=centers(self.arrange(count=1));self.assertTrue(all(abs(c[0]-p[0][0])<1e-5 for c in p.values()))
         self.assertEqual(len(set(round(c[1],3) for c in p.values())),7)
-        with self.assertRaisesRegex(LetteringSizeError,'60×60'):
-            self.arrange(count=64)
+        work=self.arrange(count=64);p=centers(work)
+        self.assertTrue(all(abs(c[1]-p[0][1])<1e-5 for c in p.values()))
+        self.assertTrue(work['lettering_size']['outside_paper'])
 
     def test_horizontal_auto_uses_available_paper_width(self):
         work=self.arrange(count=0);p=centers(work)
@@ -81,10 +82,10 @@ class TextFlowTests(unittest.TestCase):
         self.assertEqual(box[1::2],after[1::2])
         self.assertEqual([s for s in work['strokes'] if s['phase']=='painting'],[s for s in self.base['strokes'] if s['phase']=='painting'])
 
-    def test_wide_row_fits_uniformly_without_deleting_strokes(self):
+    def test_wide_row_keeps_chosen_size_without_deleting_strokes(self):
         work=self.arrange(count=4)
-        self.assertLess(work['text_flow_scale'],1.)
-        self.assertGreaterEqual(min(work['lettering_size']['min_actual_mm']),60.)
+        self.assertEqual(work['text_flow_scale'],1.)
+        self.assertEqual(work['lettering_size']['min_actual_mm'],[70.,70.])
         self.assertEqual([len(s['points']) for s in work['strokes']],[len(s['points']) for s in self.base['strokes']])
         self.assertEqual(work['scene'],self.scene)
         self.assertEqual(paths_for(work,self.setup,self.font),[s['points'] for s in work['strokes']])

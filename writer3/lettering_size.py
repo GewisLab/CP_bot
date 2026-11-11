@@ -1,13 +1,11 @@
 """Per-character occupied cells, in paper millimetres, through every layout transform."""
 from __future__ import annotations
 
-import copy
 import math
 
 from calibration_v2.artwork import bbox
 
-MIN_CELL_MM=60.
-POLICY='lettering-cell/60mm/1'
+POLICY='lettering-cell/free/2'
 
 
 class LetteringSizeError(ValueError):
@@ -25,44 +23,46 @@ def cells_box(work):
     return bbox([p for b in cell_bounds(work) for p in (b[:2],b[2:])])
 
 
-def assessment(work):
+def assessment(work,setup=None):
     if drawing_only(work):
-        return {'policy':POLICY,'basis':'no_lettering','applicable':False,'minimum_mm':[60.,60.],
-                'min_actual_mm':None,'passed':True,'characters':[]}
+        return {'policy':POLICY,'basis':'no_lettering','applicable':False,'minimum_mm':None,
+                'min_actual_mm':None,'passed':True,'outside_paper':False,'characters':[]}
     cells=cell_bounds(work);rows=[]
+    paper=[setup.area_width,setup.area_height] if setup is not None else work.get('paper_mm')
     for i,(glyph,box) in enumerate(zip(work['glyphs'],cells)):
         if len(box)!=4 or any(type(v) not in (int,float) or not math.isfinite(v) for v in box):
             raise LetteringSizeError('逐字字格尺寸无效，请重新排版')
         w,h=box[2]-box[0],box[3]-box[1]
+        outside=bool(paper and (box[0]<-1e-5 or box[1]<-1e-5 or box[2]>paper[0]+1e-5 or box[3]>paper[1]+1e-5))
         rows.append({'index':i,'char':glyph['char'],'width_mm':round(w,6),'height_mm':round(h,6),
-                     'passed':min(w,h)>=MIN_CELL_MM-1e-5})
-    return {'policy':POLICY,'basis':'occupied_character_cell','minimum_mm':[MIN_CELL_MM,MIN_CELL_MM],
+                     'passed':w>0 and h>0,'outside_paper':outside})
+    return {'policy':POLICY,'basis':'occupied_character_cell','minimum_mm':None,
             'min_actual_mm':[min(r['width_mm'] for r in rows),min(r['height_mm'] for r in rows)],
-            'passed':all(r['passed'] for r in rows),'characters':rows}
+            'passed':all(r['passed'] for r in rows),'outside_paper':any(r['outside_paper'] for r in rows),'characters':rows}
 
 
 def validate(work,setup=None):
-    report=assessment(work)
+    report=assessment(work,setup)
     if not report['passed']:
         r=next(r for r in report['characters'] if not r['passed'])
-        raise LetteringSizeError(f'第{r["index"]+1}字“{r["char"]}”字格为{r["width_mm"]:g}×{r["height_mm"]:g} mm；每字字格至少60×60 mm（6×6厘米），不能继续缩小')
-    if setup is not None and not drawing_only(work):
-        for box in cell_bounds(work):
-            if box[0]<-1e-5 or box[1]<-1e-5 or box[2]>setup.area_width+1e-5 or box[3]>setup.area_height+1e-5:
-                raise LetteringSizeError('文字字格超出纸面；每字须保留至少60×60 mm，请减少每行/列字数或调整位置')
+        raise LetteringSizeError(f'第{r["index"]+1}字“{r["char"]}”字格宽高须大于0')
     work['lettering_size']=report
     return report
+
+
+def size_caption(work,setup=None):
+    report=assessment(work,setup);mm=report['min_actual_mm']
+    if mm is None:return '纯画作'
+    box=cells_box(work)
+    text=f'文字框 {box[2]-box[0]:g} × {box[3]-box[1]:g} mm · 最小字格 {mm[0]:g} × {mm[1]:g} mm'
+    if report['outside_paper']:text+=' · 文字超出纸面'
+    return text
 
 
 def drawing_only(work):
     return (work.get('drawing_only') is True and work.get('scene',{}).get('schema')=='poetry-import-scene/1'
             and work.get('input')=='' and work.get('title')=='' and not work.get('glyphs')
             and bool(work.get('strokes')) and all(s.get('phase')=='painting' for s in work['strokes']))
-
-
-def minimum_scale(work):
-    cells=cell_bounds(work)
-    return MIN_CELL_MM/min(min(b[2]-b[0],b[3]-b[1]) for b in cells)
 
 
 def validate_requested_flow(text,setup,glyphs,flow):
@@ -78,20 +78,6 @@ def validate_requested_flow(text,setup,glyphs,flow):
 
 
 def compose_saved(raw,scene,setup,graphics,manual=None):
-    """Recover old undersized editor layouts without overwriting their source records."""
+    """Restore the user's saved size and position, including lettering off paper."""
     from .poetry import compose
-    try:return compose(raw,scene,setup,graphics,manual)
-    except LetteringSizeError:
-        if manual is None:raise
-        state=copy.deepcopy(manual);state['text']={'offset_mm':[0.,0.],'scale':1.}
-        state.pop('glyph_edits',None)
-        if 'text_frame' in state:state['text_frame'].pop('bounds',None)
-        message='旧布局低于60×60 mm或字框留白异常，已按当前排列恢复合规字格；原记录保留。'
-        try:work=compose(raw,scene,setup,graphics,state)
-        except LetteringSizeError:
-            state.pop('text_flow',None)
-            if 'text_frame' in state:state['text_frame'].pop('bounds',None)
-            work=compose(raw,scene,setup,graphics,state)
-            message='旧排列在当前纸面无法满足每字60×60 mm，已恢复合规自动竖排；原记录保留，可重新设置每行/列字数。'
-        work['layout_recovery']={'message':message,'previous_manual_layout':copy.deepcopy(manual)}
-        return work
+    return compose(raw,scene,setup,graphics,manual)

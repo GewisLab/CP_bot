@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference = 'Stop'
+param([string]$PythonExe = "python")
+$ErrorActionPreference = 'Stop'
 $V13Source = Split-Path -Parent $PSScriptRoot
 $V13Root = $V13Source
 $V13Manifest = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $V13Root 'release.json') | ConvertFrom-Json
@@ -17,7 +18,7 @@ try {
     # Windows PowerShell 5 treats redirected native stderr as ErrorRecords.
     # PyInstaller logs progress there; its exit code determines build success.
     $ErrorActionPreference = 'Continue'
-    python -X utf8 -m PyInstaller --noconfirm --clean --onefile --windowed `
+    & $PythonExe -X utf8 -m PyInstaller --noconfirm --clean --onefile --windowed `
         --name $V13ExeBase --distpath $V13Dist --workpath $V13Build --specpath $V13Build `
         --paths (Join-Path $V13Source '.vendor') --paths (Join-Path $V13Source '.vendor_v55') `
         --collect-submodules skimage.morphology --collect-submodules skimage.measure --collect-binaries skimage `
