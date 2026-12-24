@@ -1,132 +1,44 @@
-# 书画工作台 v1.4.4
+# Calligraphy & Painting Workbench v1.4.4
 
-书画工作台是一款 Windows 桌面工具，用于将诗句、字体和配画组合为书画作品，预览并调整纸面布局，再导出轨迹或交给连接的书写设备执行。当前版本为 **1.4.4**，加入诗词意象素材库与单线轨迹快速组合。
+> 中文文档见 [README.md](README.md)（AtomGit 主仓库默认中文）。
 
-## 1.4.4 更新
+A Windows desktop tool for composing calligraphy and painting works from poems, fonts and illustrations, previewing and adjusting the layout on paper, then exporting trajectories or driving a connected writing machine. Version **1.4.4** adds a poetry-imagery material library and rapid single-line trajectory composition.
 
-- 写字与画画落笔高度分别设置，共用抬笔高度；完整书画逐笔切换，仅画图与 G-code 导出使用画画高度。旧配置自动以原落笔高度初始化画画高度。
-- 修改点动步长或点动速度不会禁用书写；数值格式变化或改回原值会清除待应用状态。影响当前任务的未应用项会显示名称、原值、新值和应用位置。
-- 刮墨起点相对上一构建左移 5 mm，现为取墨点右侧 30 mm；终点保持 80 mm，纸面仍为 110 mm。最后在起点抬笔后前往下一笔。
-- 自动补墨间隔可填写并保存，重连、重启、实际书写和导出均沿用该值，不再被固定布局重置为 500 mm。
+## Highlights
 
-## 1.4.3 功能沿用
+- **Three illustration routes**: text vectorization, image-to-line conversion, and ink-stroke vectorization, with candidate inspection, editing, adoption and rollback.
+- **Fonts & layout**: built-in single-line fonts or local `.gfont` libraries, instant font switching, missing-glyph checks, per-stroke preview, canvas drag/zoom, horizontal/vertical layout and per-character adjustment.
+- **Local import**: SVG / GAP vector paths and common images (PNG, JPG, BMP, WebP, GIF, TIFF) with real-time preview, thresholds, denoising and manual line editing.
+- **Material & trajectory composition**: category upload/search, wheel zoom editing, trimming, line simplification, rotation, stroke ordering, continuous stitching; save reloadable JSON/SVG and generate paper candidates.
+- **Machine control**: serial connection, paper positioning, pen-height tuning, preview, test writing, pause/resume/stop.
+- **Export & migration**: work preview, paper trajectories, calibrated machine G-code, and explicit import of legacy settings/layout JSON.
 
-- 修复边缘配画的舍入误差导致正文未超限却无法添加的问题，同步修正字体替换。
-- 配画画布覆盖整张纸面；素材与轨迹组合使用实际纸面比例和毫米坐标，扩大编辑区域。
-- 默认叠加当前字体与文字位置，可选“文字布局”直接移动、缩放文字，与素材一起生成候选；候选采用、保存和导出保留整体位置。
+## Requirements
 
-## 1.4.2 功能沿用
+- Windows 64-bit (built with Python 3.14 x64)
+- USB/serial driver and `.gfont` fonts from the machine vendor (Kvenjoy / 奎享)
+- For AI illustration: configure a model service in **Settings → Model Service** or use a logged-in local Codex
 
-- 刮墨起点由连接基准右侧 40 mm 前移至 30 mm，终点仍为 80 mm，纸面仍为 110 mm。
-- “设置 → 自动补墨”可填写刮墨次数，须为正整数，默认 2 次；每次从起点到终点再回起点。完成后在刮墨起点抬笔，直接前往下一笔起点。
-- 整份书写正常完成后自动抬笔，返回连接时的机器左上角（取墨点），同时恢复该点的 Y 坐标。
-- 取消 60 × 60 mm 字格下限和文字越纸限制。整组与单字均可缩放、移出纸面；预览显示完整文字、文字框及字格毫米尺寸，越纸仅作提示。
+## Quick start
 
-## 交互更新
+1. Build locally with `启动正式版.cmd`, or unzip a standalone release and run `启动工作台.cmd` (no Python needed; window title should show v1.4.4).
+2. Configure paper and speed in **Settings → Paper & Speed**; configure AI illustration in **Settings → Model Service** if needed.
+3. Enter a poem in **Compose & Layout**, choose font and illustration, then click **Generate illustration**.
+4. Review the **candidate** and details, click **Adopt candidate**, then adjust or export.
+5. For machine writing, move manually to the top-left of the layout, connect in **Machine Writing** and initialize. Preview and test-write before writing.
 
-机器书写的 XY 方向键下新增 Z 轴上移 / 下移；Z 步长可选择0.1、0.2、0.5、1 mm，也可手填正数，沿用已设置的 Z 轴方向和行程检查。
+> The machine must be able to fall safely to the bottom during initialization (there is no touch sensor). `Stop` / `Esc` clears the motion queue; reconnect and re-initialize before writing again.
 
-正文编辑停顿约300毫秒后自动更新当前显示的作品或候选，沿用原配画；文字方向、每行/列字数与居中选项修改后自动生效，不再需要点击应用排版。缺字或参数无效等情况会在状态栏提示并保留上一份有效轨迹。清空正文可成为纯画作。
-
-“机器书写 → 试写与预演”新增“仅画图 · 预演”和“仅画图 · 试画”，只使用当前作品的配画轨迹，保留其纸面位置，不执行正文轨迹。执行期间仍使用已冻结的任务轨迹。
-
-## 1.4.1 功能回顾：诗词意象素材库与轨迹组合
-
-在“创作排版 → 素材与轨迹组合…”中导入多个图片 / 轨迹文件，移动、缩放、旋转、调整笔序与方向，按需拼接为连续路径，保存为可重载的轨迹 JSON 或 SVG，再生成纸面候选。共享素材库提供网页分类上传、管理、检索与轨迹预览，桌面可直接调用素材参与组合。
-
-运行 `python -m writer3.material_server` 可启动本机素材库；服务器部署支持 Docker 或 systemd + Nginx。操作、文件格式、部署和验证步骤见 [素材库与轨迹组合](docs/素材库与轨迹组合.md)。对应 [Issue #1](https://atomgit.com/GewisLab/CP_bot/issues/1)。
-
-[在线诗词意象素材库](https://wutisy.xyz/cp-bot-materials/) 当前无需访问令牌。桌面默认使用该地址，可在“模型与服务”中修改并保存。桌面只检索和调用，上传与管理通过网页完成。
-
-## 使用前准备：驱动与字体
-
-**使用前请先安装写字机所需的 USB / 串口驱动。驱动和字体均可前往[奎享官网](http://www.kvenjoy.com/)下载。** 根据设备型号和 Windows 系统选择对应驱动，安装后连接设备并确认系统已识别 COM 串口；下载的 `.gfont` 字库可在工作台中通过“字体 → 选择字库…”加载。
-
-## 1.3.8 功能回顾
-
-| 功能 | 操作与结果 |
-| --- | --- |
-| 图片实时预览 | 导入普通图片后，左侧看原图，右侧看单线轨迹、识别 / 去杂点结果或去杂点前黑白图。参数停止变化约 200 毫秒后开始后台更新，完成后可确认生成候选。 |
-| 鼠标编辑线条 | 在“单线轨迹”中选择 / 移动、新增线条或编辑节点；支持长按约 250 毫秒后拖框多选、批量删除及撤销 / 重做。 |
-| 编辑结果用于输出 | 确认生成候选后检查并采用，导出与书写使用编辑后的轨迹。修改识别参数会重新识别并清空手动编辑，应先调参数再修线。 |
-| 即时换字体 | 先切换“当前”或“候选”，再选择字体；立即替换所显示作品的文字框，保留配画构图与位置。缺字或排版失败时保留原作品；生成和设备动作期间须等待任务完成。 |
-
-详细步骤见 [使用说明第 5.3 节：即时换字体](使用说明.md#53-即时换字体) 和 [第 6 节：图片导入与线条编辑](使用说明.md#6-导入图片或矢量图)。
-
-## 此前更新
-
-**1.3.7：常见图片导入、识别阈值与去杂点。** 支持 PNG、JPG/JPEG、BMP、WebP、GIF、TIFF，保留 SVG/GAP 导入。普通图片可调整 1–255 识别阈值；可开启去杂点并设置独立小块的面积阈值，支持处理前后对照、重新转换和保留原文件。去杂点默认关闭；动态图和多页图仅导入首帧/首页。
-
-**1.3.6：固定补墨布局，取消逐点标定。** 连接前手动移至机器左上角，连接时自动采用当前位置；刮墨起点向右 40 mm、终点向右 80 mm、纸面左上角向右 110 mm。补墨设置只保留刮墨高度、刮墨速度和蓄墨停留秒；取墨高度固定 0 mm，间隔固定 500 mm。仍往返刮墨两轮后抬笔返回。
-
-**1.3.5：新增奎享 GAP 画稿导入。** 点击“导入图片 / SVG / GAP…”选择 `.gap`，直接读取原始矢量轨迹，保留曲线、路径顺序与独立起笔。支持纯画作或保留题字、候选预览、采用、拖动缩放、导出及重新转换；原 GAP 随作品保存。当前支持已验证的 GAP v2 普通矢量画稿。
-
-**1.3.4：字内提按改为独立 Z 动作。** 针对实机普通抬落笔正常、字内 XYZ 联动时未见丝杆动作的反馈，改用分段 XY 与独立 Z 指令；Z 空闲回读确认后继续下一段 XY。该方式有额外停顿，尚待实机与纸面复测。三档高度参数保持不变。
-
-**1.3.3：笔锋设置只保留低、中、高三档高度。** 去掉材料名称、实测笔宽、三档试写确认与重连复测；高度保存后用于文字提按和导出，旧三档高度自动兼容。
-
-**1.3.2：自动补墨已去掉边缘蹭墨。** 每次补墨保留蓄墨停留和两轮往返刮墨，完成后抬笔直接返回；设置页不再要求边缘位置、高度和速度，预演、直接书写和 G-code 导出使用同一流程。
-
-**1.3.1：幅面可自由修改，280 × 500 mm 仅为默认值。** 已移除设置、启动恢复、生成、图片导入及轨迹导出中的固定幅面上限，并去掉纸面与排版参数中字号、留白、收边的固定上限。“设置 → 纸面与速度”底部新增“恢复本页默认”，只回填编辑框，点击“应用并保存”后才生效；用户保存的自定义参数在重启后保留。
-
-> 第一次使用或操作机器，请阅读 [详细使用说明](使用说明.md)，尤其是设备连接、纸张定位、笔高与预演章节。
-
-## 快速开始
-
-1. 本地构建可双击仓库内“启动正式版.cmd”；收到独立版 ZIP 后完整解压，双击“启动工作台.cmd”。无需安装 Python，窗口标题应显示 v1.4.4。源码运行与自行构建见下文。
-2. 在 **设置 → 纸面与速度** 核对纸张和速度并应用；需要 AI 配画时，在 **设置 → 模型服务** 配置服务或使用已登录的本机 Codex。
-3. 在 **创作排版** 输入诗句，选择字体和配画方案，点击 **生成配画**。也可导入 JPG 等常见图片或 SVG / GAP 在本地转线。
-4. 检查画布中的 **候选** 和“检查详情”，满意后点击 **采用候选**，再调整排版或导出。
-5. 需要机器书写时，先手动移至整套布局的左上角，再切换 **机器书写** 连接并初始化。纸面左上角自动设为向右 110 mm；核对笔高，先预演、试线及试写，再开始书写。
-
-连接时软件会释放全部电机，等待 Z 轴自然落底后建立基准并抬笔；**机器必须能够安全自由落底，软件没有触底传感器**。停止 / Esc 会清空运动队列，重新书写前需重新连接初始化并确认位置。
-
-## 功能概览
-
-- **三种配画路线**：文字矢量、图像转线、墨行矢量；支持候选检查、修改、采用与已采用版本的撤回。
-- **字体与排版**：内置单线字体或本地 `.gfont`，即时换字体、缺字检查及逐笔查看；画布拖动、缩放，横竖排、行列字数及单字调整。字体大小可自由调整，显示文字框和逐字毫米尺寸；文字超出纸面也可添加、采用、导出与书写。
-- **本地导入**：SVG / GAP 矢量路径和常见图片中心线或轮廓转换；普通图片支持实时对照、阈值、去杂点和手动线条编辑，可选择保留正文或导入纯画作。
-- **素材与轨迹组合**：分类上传和检索意象素材，图片阈值预览后导入、按意象选择、滚轮放大修线、局部截断擦除、线条整合精简、自定义旋转、笔序调整与连续拼接，保存可重载 JSON 或 SVG，再生成纸面候选。
-- **机器操作**：串口连接、纸张定位、笔高调整、预演、试写、暂停、继续和停止。
-- **按需功能**：字体提按和自动补墨默认关闭，开启后按实际设备、笔和纸进行配置及试写。
-- **导出与迁移**：作品预览、纸面轨迹、已标定的机器 G-code；支持显式导入旧版设置和构图 JSON。
-
-候选与当前作品分开保存，只有采用后才用于导出和书写。机器执行时使用启动时固定的轨迹。画面、轨迹和实物笔触仍需人工检查。
-
-## 文件与入口
-
-| 位置 | 用途 |
-| --- | --- |
-| [使用说明.md](使用说明.md) | 完整操作流程、常见问题和设备注意事项 |
-| `发布/书画工作台_v1.4.4.exe` | 源码构建生成的 v1.4.4 独立程序；公开下载见 Releases（发行版） |
-| `poetry_workbench.py` | 源码程序入口，在虚拟环境中直接运行 |
-| 仓库根目录 | 其他程序源码、依赖清单、测试及构建脚本 |
-| `release.json` | 版本与构建标识 |
-
-下载独立版 EXE 后首次启动会在 EXE 同级创建 `工作记录/`。移动程序前请核对并备份实际记录目录，妥善保管其中的模型配置。旧设备设置可通过 **高级工具 → 导入旧版设置** 显式导入，导入后需要重新确认位置。
-
-## 源码运行与验证
-
-源码版需要 Windows 64 位 Python 环境。本版使用 Python 3.14 x64 构建，建议在安装程序中保留 Python Launcher。依赖安装在仓库内的虚拟环境 `.venv`，避免影响电脑上的其他 Python 项目。
-
-从仓库根目录打开 PowerShell，配置并启用虚拟环境：
+## Source setup & tests
 
 ```powershell
-py -3.14 --version
 py -3.14 -m venv .venv
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements-writer.txt
-```
-
-`Set-ExecutionPolicy` 只对当前 PowerShell 窗口生效；若虚拟环境激活脚本未被拦截，可跳过该命令。依赖安装完成后，在仓库根目录运行源码：
-
-```powershell
 python -X utf8 .\poetry_workbench.py --data-dir .\工作记录
 ```
-
-完成工作后可输入 `deactivate` 退出虚拟环境。以下验证命令也在虚拟环境已启用、当前目录为仓库根目录时运行：
 
 ```powershell
 $env:TMP = (New-Item -ItemType Directory -Force tmp).FullName
@@ -137,33 +49,15 @@ python -X utf8 poetry_workbench.py --trajectory-test tmp/trajectory-test-report.
 python -X utf8 poetry_workbench.py --release-test tmp/v144-test-report.json
 ```
 
-构建脚本为 `tools/build_release.ps1`。`--studio-test` 使用本地协议样例和串口模拟器，不联网、不打开真实物理串口。
+Build the standalone release with `powershell -ExecutionPolicy Bypass -File .\tools\build_release.ps1`; package ZIP + SHA256 with `python tools/package_release.py`. The EXE is distributed via Releases and is not committed to Git.
 
-## 源码打包教程
+## Files
 
-先按上文安装并启用 Python 3.14 x64 虚拟环境。在 Windows 64 位环境，从仓库根目录打开 PowerShell，运行打包脚本：
+| Path | Purpose |
+|---|---|
+| [使用说明.md](使用说明.md) | Full user manual, FAQ and device notes (Chinese) |
+| `poetry_workbench.py` | Source entry point |
+| `tools/build_release.ps1` | Build script |
+| `release.json` | Version and build identifier |
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\build_release.ps1
-```
-
-脚本成功后，独立程序位于 `发布/书画工作台_v1.4.4.exe`，构建日志和 SHA-256 记录写入 `验收记录/`。启动 EXE 确认窗口标题显示 v1.4.4。需要公开发布时，先生成独立版 ZIP 与校验文件，再在 AtomGit 项目的 Releases（发行版）中新建 `v1.4.4` 发行版并上传这两个文件。EXE 不要提交进 Git 仓库；Git 仓库保留源码、README 和使用说明。
-
-运行 `python tools/package_release.py` 生成独立版 ZIP 和 SHA-256 校验文件。ZIP 包含独立 EXE、启动器、使用说明、素材库说明、六份 SVG 示例与许可证；发布时上传 ZIP 和校验文件，EXE 也可按需单独上传。
-
-实时预览、线条 / 字体、素材与轨迹组合的界面检查可分别使用 `--raster-import-test`、`--editing-test` 与 `--trajectory-test`，参数均为报告 JSON 的输出路径。轨迹组合检查仅使用临时本机 HTTP 服务，其余使用本地样例，均不连接真实机器。
-
-## 本次版本验收
-
-回归368项，366项通过，2项因外部历史样例缺失跳过。新增独立笔高、旧配置迁移、参数变化与动作关联性回归；综合工作台、整纸轨迹组合和本版功能均使用真实Tk控件与模拟串口验证。详细记录见 `docs/v1.4.4_修复与验收.md`。未连接真实机器，未进行纸面验收。
-
-## 快捷键
-
-| 按键 | 操作 |
-| --- | --- |
-| `Ctrl+1` | 创作排版 |
-| `Ctrl+2` | 机器书写 |
-| `Esc` | 停止并清空运动队列 |
-
-图片导入窗口右侧“单线轨迹”获得焦点时，另支持 `Delete` 删除选中线条、`Ctrl+Z` 撤销、`Ctrl+Y` 重做；操作只作用于该窗口的线条编辑。
-
+See the Chinese [README.md](README.md) for the complete changelog and details.
